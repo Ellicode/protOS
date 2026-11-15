@@ -10,7 +10,7 @@
 #include <stddef.h>
 
 typedef struct pmm_t {
-    int     is_defined;
+    char    is_defined;
     char    *type;
 
     void    *(*alloc)();

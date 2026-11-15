@@ -42,7 +42,7 @@ uint64_t cursor_row     = 0;
 uint64_t cursor_col     = 0;
 uint32_t current_fg     = color_palette[7];
 uint32_t current_bg     = color_palette[0];
-char cursor_visibility  = 0;
+char cursor_visibility  = 1;
 char bright             = 0;
 char is_fbcon_init      = 0;
 framebuffer_t *console_backbuffer = NULL;
@@ -279,14 +279,15 @@ int kprintf(const char *restrict format, ...) {
     return ret;
 }
 
-void fbcon_init() {
+int fbcon_init() {
     if (!is_heap_init) {
         kwarn("Heap is required to be initialized to allocate the backbuffer");
+        return 1;
     }
 
     console_backbuffer = kalloc(sizeof(framebuffer_t));
     if (console_backbuffer == NULL) { 
-        return; 
+        return 1; 
     }
     
     console_backbuffer->width = g_boot_info.framebuffer.width;
@@ -304,8 +305,9 @@ void fbcon_init() {
     if (console_backbuffer->address == NULL) {
         kfree(console_backbuffer);
         console_backbuffer = NULL;
-        return;
+        return 1;
     }
 
     is_fbcon_init = 1;
+    return 0;
 }

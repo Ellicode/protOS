@@ -13,25 +13,26 @@
 #define IRQ_COUNT       16
 
 enum {
-    EXC_DIVISION_ERROR          = 0,
-    EXC_DEBUG                   = 1,
-    EXC_NMI                     = 2,
-    EXC_BREAKPOINT              = 3,
-    EXC_OVERFLOW                = 4,
-    EXC_BOUND                   = 5,
-    EXC_INVALID_OPCODE          = 6,
-    EXC_DEVICE_UNAVAILABLE      = 7,
-    EXC_DOUBLE_FAULT            = 8,
-    EXC_INVALID_TSS             = 10,
-    EXC_GP_FAULT                = 13,
-    EXC_PAGE_FAULT              = 14,
-    EXC_X87_FLOATING_POINT      = 16,
-    EXC_SIMD_FLOATING_POINT     = 19,
+    EXC_DIVISION_ERROR          = 0U,
+    EXC_DEBUG                   = 1U,
+    EXC_NMI                     = 2U,
+    EXC_BREAKPOINT              = 3U,
+    EXC_OVERFLOW                = 4U,
+    EXC_BOUND                   = 5U,
+    EXC_INVALID_OPCODE          = 6U,
+    EXC_DEVICE_UNAVAILABLE      = 7U,
+    EXC_DOUBLE_FAULT            = 8U,
+    EXC_INVALID_TSS             = 10U,
+    EXC_GP_FAULT                = 13U,
+    EXC_PAGE_FAULT              = 14U,
+    EXC_X87_FLOATING_POINT      = 16U,
+    EXC_SIMD_FLOATING_POINT     = 19U,
 };
 
 enum {
-    IRQ_LAPIC_TIMER             = 32,
-    IRQ_PIT_TIMER               = 33,
+    IRQ_LAPIC_TIMER             = 32U,
+    IRQ_PIT_TIMER               = 33U,
+    IRQ_IDT_ENTRY               = 0x80U,
 };
 
 typedef struct idt_entry_t {
@@ -62,7 +63,9 @@ extern void isr_call_19();  // SIMD floating point error
 extern void isr_call_32();  // APIC timer
 extern void isr_call_33();  // PIT calibration
 
-void idt_init();
+extern void isr_call_128();  // System call
+
+int idt_init();
 
 int interrupts_enabled();
 void enable_interrupts();

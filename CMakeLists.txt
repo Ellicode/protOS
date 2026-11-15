@@ -12,4 +12,6 @@ project(protOS
     LANGUAGES                   C ASM_NASM
 )
 
+add_subdirectory(libc)
+add_subdirectory(utils)
 add_subdirectory(kernel)

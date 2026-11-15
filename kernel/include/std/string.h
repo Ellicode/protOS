@@ -1,5 +1,5 @@
 /**
- * @file        string.c
+ * @file        string.h
  * @brief       Standard string operations header file
  * 
  * @author      Elliot Laborieux

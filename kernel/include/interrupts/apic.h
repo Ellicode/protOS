@@ -8,6 +8,9 @@
 
 #pragma once
 #include "cpu/acpi.h"
+
+#define CPUID_FEAT_APIC (1ULL << 9U)
+
 typedef struct madt_header_t {
     sdt_header_t    header;
     uint32_t        lapic_address;
@@ -44,17 +47,4 @@ enum {
     MADT_ENTRY_x2APIC               = 9,
 };
 
-#define PIC_COMMAND_MASTER  0x20
-#define PIC_DATA_MASTER     0x21
-
-#define PIC_COMMAND_SLAVE   0xA0
-#define PIC_DATA_SLAVE      0xA1
-
-#define ICW_1               0x11
-#define ICW_2_M             0x20
-#define ICW_2_S             0x28
-#define ICW_3_M             0x04
-#define ICW_3_S             0x02
-#define ICW_4               0x01
-
-void apic_init();
+int apic_init();

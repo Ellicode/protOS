@@ -10,6 +10,7 @@
 #include "drivers/pit.h"
 #include "interrupts/lapic.h"
 #include "mem/vmm.h"
+#include "dt/idt.h"
 #include "utils/msr.h"
 #include "boot.h"
 
@@ -25,9 +26,8 @@ void lvt_set_entry(int reg, uint8_t vector) {
 void lapic_timer_init() {
     uint32_t timer_frequency = pit_calibrate();
 
-    LAPIC_WRITE_REG(LAPIC_REG_TIMER_DIVIDE_CONFIG, 3); // 16
     if (timer_frequency == 0) {
-        LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, LVT_DISABLED | 32U);
+        LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, LVT_DISABLED | IRQ_LAPIC_TIMER);
         LAPIC_WRITE_REG(LAPIC_REG_TIMER_INITIAL_COUNT, 0);
         return;
     }
@@ -37,9 +37,10 @@ void lapic_timer_init() {
         initial_count = 1;
     }
 
-    LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, LVT_DISABLED | 32U | (1U << 17U));
+    // LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, LVT_DISABLED | IRQ_LAPIC_TIMER | (1U << 17U));
+    LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, IRQ_LAPIC_TIMER | LVT_TIMER_MODE_PERIODIC);
+    LAPIC_WRITE_REG(LAPIC_REG_TIMER_DIVIDE_CONFIG, 3); // 16
     LAPIC_WRITE_REG(LAPIC_REG_TIMER_INITIAL_COUNT, initial_count);
-    LAPIC_WRITE_REG(LAPIC_REG_LVT_TIMER, 32U | (1U << 17U));
 }
 
 void lapic_eoi(void) {
@@ -52,8 +53,7 @@ void lapic_init(const madt_header_t *madt) {
 
     wrmsr(0x1B, rdmsr(0x1B) | (1ULL << 11U));
     LAPIC_WRITE_REG(LAPIC_REG_TPR, 0);
-    LAPIC_WRITE_REG(LAPIC_REG_SPURIOUS_VECTOR,
-        (LAPIC_READ_REG(LAPIC_REG_SPURIOUS_VECTOR) & ~0x1FFU) | 0x1FFU);
+    LAPIC_WRITE_REG(LAPIC_REG_SPURIOUS_VECTOR, (LAPIC_READ_REG(LAPIC_REG_SPURIOUS_VECTOR) & ~0x1FFU) | 0x1FFU);
 
     kdebug("LAPIC id=%d, address=0x%x, version=0x%x", LAPIC_READ_REG(LAPIC_REG_ID), madt->lapic_address, LAPIC_READ_REG(LAPIC_REG_VERSION));
 }

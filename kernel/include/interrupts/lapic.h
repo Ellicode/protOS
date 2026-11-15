@@ -42,8 +42,9 @@ enum {
     LAPIC_REG_TIMER_DIVIDE_CONFIG   = 0x3E0, // RW
 };
 
-#define LVT_DISABLED        (1ULL << 16U)
-#define LAPIC_TIMER_HZ      100U
+#define LVT_DISABLED            (1ULL << 16U)
+#define LVT_TIMER_MODE_PERIODIC (1ULL << 17U)
+#define LAPIC_TIMER_HZ          100U
 
 #define LAPIC_READ_REG(reg) (*(volatile uint32_t *)((uint8_t *)g_lapic_base + (reg)))
 #define LAPIC_WRITE_REG(reg, val) (*(volatile uint32_t *)((uint8_t *)g_lapic_base + (reg)) = (val))

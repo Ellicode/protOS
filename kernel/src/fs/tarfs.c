@@ -145,7 +145,7 @@ superblock_t *tarfs_init() {
     boot_module_t initrd = g_boot_info.modules[0];
 
     ustar_node_t *header = (ustar_node_t *)initrd.address;
-    off_t offset = 0;
+    size_t offset = 0;
 
     while (offset < initrd.size) {
         char *size_endptr;

@@ -6,6 +6,7 @@
  * @copyright   Copyright (c) 2026 Ellicode
 */
 
+#include <cpuid.h>
 #include "debug/logger.h"
 #include "cpu/acpi.h"
 #include "std/string.h"
@@ -14,6 +15,7 @@
 #include "interrupts/apic.h"
 #include "interrupts/lapic.h"
 #include "interrupts/ioapic.h"
+#include "interrupts/pic.h"
 #include "drivers/pit.h"
 #include "boot.h"
 #include "panic.h"
@@ -78,28 +80,26 @@ static void madt_parse(madt_header_t *madt) {
     }    
 }
 
-static void disable_pic() {
-    outb(PIC_COMMAND_MASTER, ICW_1);
-    outb(PIC_COMMAND_SLAVE, ICW_1);
-    outb(PIC_DATA_MASTER, ICW_2_M);
-    outb(PIC_DATA_SLAVE, ICW_2_S);
-    outb(PIC_DATA_MASTER, ICW_3_M);
-    outb(PIC_DATA_SLAVE, ICW_3_S);
-    outb(PIC_DATA_MASTER, ICW_4);
-    outb(PIC_DATA_SLAVE, ICW_4);
-    outb(PIC_DATA_MASTER, 0xFF);
-    outb(PIC_DATA_SLAVE, 0xFF);
-}
+int apic_init() {
+    uint32_t unused, edx;
+    __get_cpuid(1, &unused, &unused, &unused, &edx);
 
-void apic_init() {
-    disable_pic();
+    if (!(edx & CPUID_FEAT_APIC)) {
+        kerror("CPU flag \"APIC\" unsupported");
+        pic_init();
+        return 1;
+    }
+
+    pic_disable();
     kdebug("PIC disabled");
 
     madt_header_t *madt = madt_fetch();
     if (madt == NULL) {
         kerror("MADT table not present");
-        return;
+        pic_init();
+        return 1;
     }
+
     ioapic_init_overrides();
     madt_parse(madt);
     lapic_init(madt);
@@ -107,4 +107,6 @@ void apic_init() {
 
     lapic_timer_init();
     enable_interrupts();
+
+    return 0;
 }

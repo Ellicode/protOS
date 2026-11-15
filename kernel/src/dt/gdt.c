@@ -72,15 +72,15 @@ static inline void lgdt(dtr_t gdtr) {
     );
 }
 
-void gdt_init() {
+int gdt_init() {
     static gdt_entry_t  gdt[7];
     static dtr_t        gdtr;
 
     gdt[0] = gdt_generate_descriptor(0, 0, 0b00000000, 0b0000);
     gdt[1] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b10011011, 0b1010); // Kernel code segment
     gdt[2] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b10010011, 0b1010); // Kernel data segment
-    gdt[3] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b11111011, 0b1010); // User code segment
-    gdt[4] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b11110011, 0b1010); // User data segment
+    gdt[3] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b11110011, 0b1010); // User data segment
+    gdt[4] = gdt_generate_descriptor(GDT_ENTRY_BASE, GDT_ENTRY_LIMIT, 0b11111011, 0b1010); // User code segment
 
     g_tss.iopb = sizeof(tss_entry_t);
 
@@ -99,4 +99,6 @@ void gdt_init() {
 
     lgdt(gdtr);
     gdt_reload_segments(GDT_OFFSET_KERNEL_CODE, GDT_OFFSET_KERNEL_DATA, GDT_OFFSET_TSS);
+
+    return 0;
 }

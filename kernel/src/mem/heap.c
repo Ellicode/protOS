@@ -128,12 +128,14 @@ void *kalloc(size_t size) {
     }
 
     if (size == 0) {
+        kwarn("Invalid alloc size");
         return NULL;
     }
 
     size_t aligned_size = heap_align_up(size, HEAP_ALIGNMENT);
 
     if (aligned_size == 0) {
+        kwarn("Invalid alloc size");
         return NULL;
     }
 
@@ -148,6 +150,11 @@ void *kalloc(size_t size) {
             void *ptr = heap_alloc_node(node, aligned_size);
 
             ticketlock_unlock(&heap_lock, lock);
+            
+            if (ptr == NULL) {
+                kwarn("Out of memory");
+                return NULL;
+            }
 
             memset(ptr, 0, size);
             return ptr;
@@ -160,10 +167,12 @@ void *kalloc(size_t size) {
 
     ticketlock_unlock(&heap_lock, lock);
 
-    if (ptr != NULL) {
-        memset(ptr, 0, size);
+    if (ptr == NULL) {
+        kwarn("Out of memory");
+        return NULL;
     }
-
+    
+    memset(ptr, 0, size);
     return ptr;
 }
 
@@ -181,12 +190,9 @@ void kfree(void *ptr) {
     uintptr_t heap_start = (uintptr_t)K_HEAP_VIRTUAL_START;
     uintptr_t heap_end = heap_start + heap_size;
 
-    /*
-     * Reject pointers outside the heap's mapped region.
-     */
     if (address < heap_start + sizeof(heap_node_t) ||
         address >= heap_end) {
-        kwarn("kfree: pointer outside heap");
+        kwarn("Pointer outside heap");
         return;
     }
 
@@ -204,13 +210,13 @@ void kfree(void *ptr) {
 
     if (node == NULL) {
         ticketlock_unlock(&heap_lock, lock);
-        kwarn("kfree: invalid allocation pointer");
+        kwarn("Invalid allocation pointer");
         return;
     }
 
     if (block->flags & HEAP_FREE) {
         ticketlock_unlock(&heap_lock, lock);
-        kwarn("kfree: double free");
+        kwarn("Double free");
         return;
     }
 
@@ -245,15 +251,13 @@ void kfree(void *ptr) {
     ticketlock_unlock(&heap_lock, lock);
 }
 
-void heap_init(void) {
-    if (is_heap_init) {
-        return;
-    }
+int heap_init() {
+    if (is_heap_init) { return 1; }
 
     if (K_HEAP_MIN_SIZE < sizeof(heap_node_t) ||
         K_HEAP_MIN_SIZE > K_HEAP_MAX_SIZE) {
         kwarn("Invalid heap size configuration");
-        return;
+        return 1;
     }
 
     vmm_map_range(
@@ -272,4 +276,12 @@ void heap_init(void) {
 
     heap_size = K_HEAP_MIN_SIZE;
     is_heap_init = 1;
+
+    kdebug("Testing heap functionality...");
+    int ret = 0;
+    void *buf = kalloc(1);
+    ret = (buf == NULL) ? 1 : 0;
+    kfree(buf);
+
+    return ret;
 }

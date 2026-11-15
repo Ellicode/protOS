@@ -12,9 +12,9 @@
 #include <cpuid.h>
 #include <stdint.h>
 
-int g_sse_enabled = 0;
+char g_sse_enabled = 0;
 
-void fpu_sse_init(void) {
+int fpu_sse_init() {
     uint32_t unused, edx;
     __get_cpuid(1, &unused, &unused, &unused, &edx);
 
@@ -34,7 +34,8 @@ void fpu_sse_init(void) {
         __asm__ volatile("fninit" ::: "memory");
 
         g_sse_enabled = 1;
-    } else {
-        panic("CPU flag \"FPU\" unsupported");
+        return 0;
     }
+    panic("CPU flag \"FPU\" unsupported");
+    return 1;
 }

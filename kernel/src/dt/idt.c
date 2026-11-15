@@ -63,7 +63,7 @@ static inline void lidt(dtr_t idtr) {
     );
 }
 
-void idt_init() {
+int idt_init() {
     static idt_entry_t  idt[256];
     static dtr_t        idtr;
 
@@ -72,14 +72,17 @@ void idt_init() {
         idt[i] = idt_generate_descriptor(isr_exception_handlers[i], 0b10001110);
     }
 
-    idt[32] = idt_generate_descriptor(isr_call_32, 0b10001110); // APIC timer
-    idt[33] = idt_generate_descriptor(isr_call_33, 0b10001110); // PIT calibration
+    idt[32]     = idt_generate_descriptor(isr_call_32, 0b10001110); // APIC timer
+    idt[33]     = idt_generate_descriptor(isr_call_33, 0b10001110); // PIT calibration
+    idt[128]    = idt_generate_descriptor(isr_call_128, 0b11101110); // System call
 
     idtr.base = (uint64_t)idt;
     idtr.limit = sizeof(idt) - 1;
     kdebug("IDTR (base=0x%x, limit=0x%x)", idtr.base, idtr.limit);
 
     lidt(idtr);
+
+    return 0;
 }
 
 int interrupts_enabled() {

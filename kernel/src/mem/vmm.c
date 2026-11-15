@@ -13,12 +13,12 @@
 #include "utils/ticketlock.h"
 #include "utils/msr.h"
 #include "boot.h"
-#include "_deps/limine.h"
+#include "std/string.h"
 
 uint64_t *g_kern_pml4 __attribute__((aligned(PAGE_SIZE)));
 ticketlock_t vmm_lock = { 0 };
 
-static inline void load_cr3(void* cr3) {
+void load_cr3(void* cr3) {
     __asm__ volatile("mov %0, %%cr3" :: "r"((uint64_t)cr3) : "memory");
 }
 
@@ -145,19 +145,70 @@ void vmm_map_range_phys(uint64_t *pml4, void *virt, void *phys, size_t size, uin
     ticketlock_unlock(&vmm_lock, lock);
 }
 
+uint64_t *vmm_create_pml4() {
+    void *phys = palloc();
+    void *virt = phys + g_boot_info.hhdm;
+
+    uint64_t *new_pml4  = (uint64_t*)virt;
+
+    for (int i = 256; i < 512; i++) {
+        new_pml4[i] = g_kern_pml4[i];
+    }
+
+    return (uint64_t *)virt;
+}
+
+static inline void *phys_to_hhdm(uint64_t phys) {
+    return (void *)(phys + g_boot_info.hhdm);
+}
+
+void *vmm_virt_to_phys(uint64_t *pml4, void *virt) {
+    uint64_t vaddr = (uint64_t)virt;
+
+    uint16_t pml4_off = (vaddr >> 39) & 0x1FFU;
+    uint16_t pdpt_off = (vaddr >> 30) & 0x1FFU;
+    uint16_t pd_off   = (vaddr >> 21) & 0x1FFU;
+    uint16_t pt_off   = (vaddr >> 12) & 0x1FFU;
+
+    uint64_t pml4e = pml4[pml4_off];
+    if (!(pml4e & VMM_PRESENT)) { return NULL; }
+
+    uint64_t *pdpt = phys_to_hhdm(pml4e & PTE_ADDR_MASK);
+    uint64_t pdpte = pdpt[pdpt_off];
+    if (!(pdpte & VMM_PRESENT)) { return NULL; }
+
+    if (pdpte & VMM_HUGE) {
+        return (void *)((pdpte & 0x000FFFFFC0000000ULL) | (vaddr & 0x3FFFFFFFULL));
+    }
+
+    uint64_t *pd = phys_to_hhdm(pdpte & PTE_ADDR_MASK);
+    uint64_t pde = pd[pd_off];
+    if (!(pde & VMM_PRESENT)) { return NULL; }
+
+    if (pde & VMM_HUGE) {
+        return (void *)((pde & 0x000FFFFFFFE00000ULL) | (vaddr & 0x1FFFFFULL));
+    }
+
+    uint64_t *pt = phys_to_hhdm(pde & PTE_ADDR_MASK);
+    uint64_t pte = pt[pt_off];
+    if (!(pte & VMM_PRESENT)) { return NULL; }
+
+    return (void *)((pte & PTE_ADDR_MASK) | (vaddr & 0xFFFU));
+}
+
 void pat_set_entry(uint64_t *pat, int idx, int pat_num) {
     *pat &= ~(0xFFULL << ((7 - idx) * 8U));
     *pat |=  ((uint64_t)pat_num << ((7 - idx) * 8U));
 }
 
-void vmm_init() {
+int vmm_init() {
     uint64_t pat = rdmsr(0x277);
     pat_set_entry(&pat, 0, 0); // UC
     pat_set_entry(&pat, 1, 1); // WC
     wrmsr(0x277, pat);
 
     void *pml4_phys = palloc(); // Allocate pml4
-    if (pml4_phys == NULL) { kerror("Could not allocate kernel PML4 table"); return; }
+    if (pml4_phys == NULL) { kerror("Could not allocate kernel PML4 table"); return 1; }
 
     g_kern_pml4 = pml4_phys + g_boot_info.hhdm;
     g_kern_pml4[510] = ((uint64_t)pml4_phys & 0x000FFFFFFFFFF000ULL) | VMM_PRESENT | VMM_WRITE;
@@ -167,11 +218,14 @@ void vmm_init() {
     vmm_map_range_phys(g_kern_pml4, g_boot_info.kernel_virt, g_boot_info.kernel_phys, ksize, VMM_WRITE);
 
     // Map hhdm
-    for (size_t i = 0; i < g_boot_info.memmap_entry_count; i++) {
+    kdebug("\e[30;47m OFFSET  BASE                SIZE                TYPE \e[0m");
+    for (int i = 0; i < g_boot_info.memmap_entry_count; i++) {
         memmap_entry_t entry = g_boot_info.memmap[i];
         if (entry.length == 0 || entry.type == BOOT_MEM_FRAMEBUFFER) { continue; }
         vmm_map_range_phys(g_kern_pml4, (void *)entry.base + g_boot_info.hhdm, (void *)entry.base, entry.length, VMM_WRITE);
+        kdebug("\e[40m %-6d  0x%-16x  0x%-16x  %4d \e[0m", i, g_boot_info.memmap[i].base, g_boot_info.memmap[i].length, g_boot_info.memmap[i].type);
     }
+
     // Map framebuffer
     vmm_map_range_phys(
         g_kern_pml4, 
@@ -182,4 +236,6 @@ void vmm_init() {
     );
     
     load_cr3(pml4_phys);
+
+    return 0;
 }

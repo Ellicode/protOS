@@ -11,18 +11,25 @@
 #include "interrupts/lapic.h"
 #include "drivers/pit.h"
 #include "debug/logger.h"
+#include "user/syscalls.h"
+#include "sched/thread.h"
 #include "panic.h"
 
-void isr_handler(isr_frame_t *frame) {
+isr_frame_t *isr_handler(isr_frame_t *frame) {
     uint64_t vec = frame->vector;
+    isr_frame_t *next = frame;
     switch (vec) {
         case IRQ_LAPIC_TIMER:
-            kdebug("tick!");
             g_lapic_timer_ticks++;
+            next = sched_tick(frame);
             break;
 
         case IRQ_PIT_TIMER:
             g_pit_ticks++;
+            break;
+
+        case IRQ_IDT_ENTRY:
+            frame->rax = syscall_handler(frame->rdi, frame->rsi, frame->rdx, frame->rcx, frame->r8, frame->r9);
             break;
 
         default:
@@ -37,4 +44,6 @@ void isr_handler(isr_frame_t *frame) {
     if (vec >= EXCEPTION_COUNT && vec <= EXCEPTION_COUNT + IRQ_COUNT) {
         lapic_eoi();
     }
+
+    return next;
 }

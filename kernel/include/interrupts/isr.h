@@ -36,4 +36,4 @@ typedef struct isr_frame_t {
     uint64_t ss;
 } isr_frame_t;
 
-void isr_handler(isr_frame_t *frame); // Go to src/dt/idt.nasm for more :3
+isr_frame_t *isr_handler(isr_frame_t *frame); // Go to src/dt/idt.nasm for more :3

@@ -40,7 +40,7 @@ extern uint64_t freelist_pmm_fill_offset;
 
 void* fpmm_allocate_page();
 void  fpmm_free_page(void* ptr);
-void  fpmm_init();
+int   fpmm_init();
 
 size_t fpmm_size();
 size_t fpmm_used();

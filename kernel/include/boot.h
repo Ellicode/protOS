@@ -7,11 +7,19 @@
  */
 
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
-#include "types.h"
 
 #define MAX_MEMMAP_ENTRIES  64
 #define MAX_MODULES         8
+
+#define INIT(fn, name) {                        \
+    if ((fn)() != 0) {                          \
+        kerror("Failed to initialize " name);   \
+    } else {                                    \
+        ksuccess(name " initialized");          \
+    }                                           \
+}
 
 typedef struct framebuffer_t {
     void        *address;
@@ -35,7 +43,7 @@ typedef struct memmap_entry_t {
 
 typedef struct boot_module_t {
     void    *address;
-    off_t   size;
+    size_t  size;
     char    path[100];
 } boot_module_t;
 
@@ -54,6 +62,9 @@ typedef struct boot_info_t {
 
     void            *kernel_phys;
     void            *kernel_virt;
+
+    void            *kernel_file_addr;
+    size_t          kernel_file_size;
 
     void            *rsdp;
 } boot_info_t;

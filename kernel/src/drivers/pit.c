@@ -18,17 +18,15 @@
 #define PIT_INPUT_FREQUENCY     1193182U
 #define PIT_CALIBRATION_HZ      100U
 #define PIT_CALIBRATION_TICKS   10U
-#define PIT_IRQ_VECTOR          33U
-#define PIT_IRQ                 0U
 #define PIT_TIMEOUT_ITERATIONS  1000000000ULL
 
 uint32_t g_pit_ticks;
 
-uint32_t pit_calibrate(void) {
+uint32_t pit_calibrate() {
     int interrupts_were_enabled = interrupts_enabled();
     disable_interrupts();
 
-    if (!ioapic_set_irq_route(PIT_IRQ, PIT_IRQ_VECTOR, 1)) {
+    if (!ioapic_set_irq_route(0, IRQ_PIT_TIMER, 1)) {
         kerror("Could not route PIT IRQ through IOAPIC");
         restore_interrupts(interrupts_were_enabled);
         return 0;
@@ -45,9 +43,9 @@ uint32_t pit_calibrate(void) {
     outb(PIT_CHANNEL_0, (uint8_t)(divisor & 0xFFU));
     outb(PIT_CHANNEL_0, (uint8_t)(divisor >> 8U));
 
-    if (!ioapic_set_irq_route(PIT_IRQ, PIT_IRQ_VECTOR, 0)) {
+    if (!ioapic_set_irq_route(0, IRQ_PIT_TIMER, 0)) {
         LAPIC_WRITE_REG(LAPIC_REG_TIMER_INITIAL_COUNT, 0);
-        ioapic_set_irq_route(PIT_IRQ, 32U, 1);
+        ioapic_set_irq_route(0, IRQ_LAPIC_TIMER, 1);
         kerror("Could not unmask PIT IRQ through IOAPIC");
         restore_interrupts(interrupts_were_enabled);
         return 0;
@@ -64,7 +62,7 @@ uint32_t pit_calibrate(void) {
     uint32_t current_count = LAPIC_READ_REG(LAPIC_REG_TIMER_CURRENT_COUNT);
     uint32_t elapsed_counts = 0xFFFFFFFFU - current_count;
     LAPIC_WRITE_REG(LAPIC_REG_TIMER_INITIAL_COUNT, 0);
-    ioapic_set_irq_route(PIT_IRQ, 32U, 1);
+    ioapic_set_irq_route(0, IRQ_LAPIC_TIMER, 1);
 
     uint32_t ticks = g_pit_ticks;
     restore_interrupts(interrupts_were_enabled);

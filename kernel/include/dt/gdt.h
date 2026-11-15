@@ -8,14 +8,15 @@
 
 #pragma once
 #include <stdint.h>
+#include "mem/vmm.h"
 
 #define GDT_ENTRY_BASE          0x00000
 #define GDT_ENTRY_LIMIT         0xFFFFF
 
 #define GDT_OFFSET_KERNEL_CODE  (8*1) // 8
 #define GDT_OFFSET_KERNEL_DATA  (8*2) // 16
-#define GDT_OFFSET_USER_CODE    (8*3) // 24
-#define GDT_OFFSET_USER_DATA    (8*4) // 32
+#define GDT_OFFSET_USER_DATA    (8*3) // 24
+#define GDT_OFFSET_USER_CODE    (8*4) // 32
 #define GDT_OFFSET_TSS          (8*5) // 40
 
 typedef struct gdt_entry_t {
@@ -55,5 +56,6 @@ typedef struct tss_entry_t {
 } __attribute__((packed)) tss_entry_t;
 
 extern void gdt_reload_segments(uint16_t cs, uint16_t ds, uint16_t tss);
+extern tss_entry_t g_tss __attribute__((aligned(PAGE_SIZE)));
 
-void gdt_init();
+int gdt_init();

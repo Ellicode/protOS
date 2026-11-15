@@ -37,6 +37,7 @@ isr_common_stub:
 
     mov rdi, rsp        ; pass pointer to frame as first argument
     call isr_handler    ; isr_handler(idt_frame_t* frame)
+    mov rsp, rax        ; switch to the frame returned by the handler
 
     pop rax
     pop rbx
@@ -92,3 +93,5 @@ ISR_NOERR   31
 
 ISR_NOERR   32 ; APIC timer
 ISR_NOERR   33 ; PIT calibration
+
+ISR_NOERR   128 ; System call

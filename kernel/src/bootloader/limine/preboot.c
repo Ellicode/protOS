@@ -40,6 +40,11 @@ __attribute__((used, section(".limine_requests"))) static volatile struct limine
     .revision = 0,
 };
 
+__attribute__((used, section(".limine_requests"))) static volatile struct limine_executable_file_request executable_file_request = {
+    .id = LIMINE_EXECUTABLE_FILE_REQUEST_ID,
+    .revision = 0,
+};
+
 static int memmap_entry_types[] = {
     [LIMINE_MEMMAP_USABLE] = BOOT_MEM_USABLE,
     [LIMINE_MEMMAP_RESERVED] = BOOT_MEM_RESERVED,
@@ -90,7 +95,7 @@ void limine_preboot() {
             struct limine_file *entry = module_request.response->modules[i];
 
             g_boot_info.modules[i].address  = entry->address;
-            g_boot_info.modules[i].size     = (off_t)entry->size;
+            g_boot_info.modules[i].size     = (size_t)entry->size;
             strncpy(g_boot_info.modules[i].path, entry->path, 100);
         }
     }
@@ -106,5 +111,10 @@ void limine_preboot() {
 
     if (rsdp_request.response) {
         g_boot_info.rsdp                = rsdp_request.response->address;
+    }
+
+    if (executable_file_request.response) {
+        g_boot_info.kernel_file_addr    = executable_file_request.response->executable_file->address;
+        g_boot_info.kernel_file_size    = executable_file_request.response->executable_file->size;
     }
 }

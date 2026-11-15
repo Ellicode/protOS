@@ -32,9 +32,14 @@ extern uint64_t *g_kern_pml4;
 #define PAGE_SIZE_2M    0x200000
 #define PAGE_SIZE_1G    0x40000000
 
+#define PTE_ADDR_MASK 0x000FFFFFFFFFF000ULL
+
 extern void *kernel_start;
 extern void *kernel_end;
 
-void vmm_init();
+int vmm_init();
+uint64_t *vmm_create_pml4();
+void *vmm_virt_to_phys(uint64_t *pml4, void *virt);
 void vmm_map_range(uint64_t *pml4, void *virt, size_t size, uint64_t flags);
 void vmm_map_range_phys(uint64_t *pml4, void *virt, void *phys, size_t size, uint64_t flags);
+void load_cr3(void* cr3);

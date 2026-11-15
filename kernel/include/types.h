@@ -16,3 +16,4 @@ typedef uint32_t    mode_t;
 
 typedef id_t        uid_t;
 typedef id_t        gid_t;
+typedef id_t        pid_t;

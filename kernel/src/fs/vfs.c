@@ -8,6 +8,7 @@
 
 #include "mem/heap.h"
 #include "std/string.h"
+#include "std/errno.h"
 #include "fs/vfs.h"
 #include "fs/tarfs.h"
 #include "debug/logger.h"
@@ -15,7 +16,7 @@
 ino_t g_curr_ino = 0;
 superblock_t *g_rootfs = NULL;
 
-inode_t *vfs_lookup(inode_t *parent, const char *path) {
+static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (!parent->parent_sb) {
         kwarn("inode %d does not have a parent superblock", parent->id);
         return NULL;
@@ -33,7 +34,11 @@ inode_t *vfs_lookup(inode_t *parent, const char *path) {
     return out;
 }
 
-inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
+static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
+    if (parent == NULL) {
+        parent = g_rootfs->root;
+    }
+
     inode_t *current = parent;
     if (path[0] == PATH_DELIM) {
         if (strlen(path) == 1) { 
@@ -63,12 +68,12 @@ inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
     return current;
 }
 
-int kopen(inode_t *parent, const char *path, mode_t mode, file_descriptor_t **fd) {
+int kopen(inode_t *parent, const char *path, char *mode, file_descriptor_t **fd) {
     *fd = kalloc(sizeof(file_descriptor_t));
-    if (*fd == NULL) { return 12; } // ENOMEM
+    if (*fd == NULL) { return ENOMEM; }
 
     inode_t *inode = vfs_resolve_path(parent, path);
-    if (inode == NULL) { return 2; } // ENOENT
+    if (inode == NULL) { return ENOENT; }
 
     (*fd)->inode   = inode;
     (*fd)->off     = 0;
@@ -78,11 +83,11 @@ int kopen(inode_t *parent, const char *path, mode_t mode, file_descriptor_t **fd
 
 size_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     if (!fd->inode->parent_sb) {
-        kwarn("inode %d does not have a parent superblock", fd->inode->id);
+        kwarn("Inode %d does not have a parent superblock", fd->inode->id);
         return -1;
     }
     if (!fd->inode->parent_sb->ops.read) {
-        kwarn("filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
+        kwarn("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
         return -1; // EPERM
     }
 
@@ -92,8 +97,11 @@ size_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     return ret;
 }
 
-
-void vfs_init() {
+int vfs_init() {
     g_rootfs = tarfs_init();
+    if (g_rootfs == NULL) { return 1; }
+    
     ksuccess("Mounted \"%s\" filesystem at \"%s\".", g_rootfs->fs_name, "/");
+
+    return 0;
 }

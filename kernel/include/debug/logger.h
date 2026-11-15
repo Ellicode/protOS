@@ -19,7 +19,7 @@
     } \
 } while (0)
 
-#define klog(format, color, name, ...) kassert("\e[%dm%4s\e[37m::%-16s " format, color, name, __func__, ##__VA_ARGS__)
+#define klog(format, color, name, ...) kassert("\e[%dm%4s\e[37m::%-16s " format  "\e[0m", color, name, __func__, ##__VA_ARGS__)
 
 #define kerror(format, ...)     klog(format, 31, "err", ##__VA_ARGS__)
 #define kwarn(format, ...)      klog(format, 33, "warn", ##__VA_ARGS__)

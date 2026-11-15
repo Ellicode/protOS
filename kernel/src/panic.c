@@ -7,9 +7,12 @@
  */
 
 #include "dt/idt.h"
+#include "sched/thread.h"
 #include "debug/logger.h" 
 #include "panic.h"
 #include "std/string.h"
+#include "debug/symbols.h"
+#include "interrupts/apic.h"
 
 const char *panic_messages[] = {
     [EXC_DIVISION_ERROR]        = "DIVISION ERROR",
@@ -28,10 +31,34 @@ const char *panic_messages[] = {
     [EXC_SIMD_FLOATING_POINT]   = "SIMD FLOATING POINT EXCEPTION",
 };
 
+void print_symbol(void *rip) {
+    int off = 0;
+    char *sym = symbols_get((uint64_t)rip, &off);
+    if (off != 0) {
+        kprintf("at %s+0x%x [0x%x]\n", sym, off, rip);
+    } else {
+        kprintf("at %s [0x%x]\n", sym, rip);
+    }
+}
+
+__attribute__((noinline))
+void print_stacktrace(void *rbp) {
+    stack_frame_t *frame = (stack_frame_t *)rbp;
+    for (int i = 0; frame && i < MAX_DEPTH; i++) {
+        if (!frame->rip) { break; }
+
+        print_symbol(frame->rip);
+
+        stack_frame_t *prev = frame->next_frame;
+        if (prev <= frame) { break; }
+        frame = prev;
+    }
+}
+
 void panic_handler(const char *message, isr_frame_t *frame) {
     char extra[255] = "";
     if (frame->vector == EXC_PAGE_FAULT) {
-        snprintf(extra, 255, "(user=%d, write=%d, present=%d)", 
+        snprintf(extra, 255, " (user=%d, write=%d, present=%d)", 
             frame->error_code & (1ULL >> 2U),
             frame->error_code & (1ULL >> 1U),
             frame->error_code & (1ULL >> 0U)
@@ -39,12 +66,16 @@ void panic_handler(const char *message, isr_frame_t *frame) {
     }
 
     kprintf("\e[31m!!! KERNEL PANIC !!!\n");
-    kprintf("reason: \"%s\" at 0x%x %s\n", message, frame->rip, extra);
-    kprintf("registers:\n");
+    double uptime = g_lapic_timer_ticks / 100.0F;
+    kprintf("reason: \"%s\"%s; uptime: %.2fs\n\n", message, extra);
+    kprintf("", uptime);
+    print_symbol((void *)frame->rip);
+    print_stacktrace((void *)frame->rbp);
+    kprintf("\nregisters:\n");
     kprintf("rax: 0x%-16x rbx: 0x%-16x rcx: 0x%-16x rdx: 0x%-16x\n", frame->rax, frame->rbx, frame->rcx, frame->rdx);
     kprintf("r8:  0x%-16x r9:  0x%-16x r10: 0x%-16x r11: 0x%-16x\n", frame->r8, frame->r9, frame->r10, frame->r11);
     kprintf("r12: 0x%-16x r13: 0x%-16x r14: 0x%-16x r15: 0x%-16x\n", frame->r12, frame->r13, frame->r14, frame->r15);
-    kprintf("rdi: 0x%-16x rsi: 0x%-16x rbp: 0x%-16x\n", frame->rdi, frame->rsi, frame->rbp);
+    kprintf("rdi: 0x%-16x rsi: 0x%-16x rbp: 0x%-16x\n\n", frame->rdi, frame->rsi, frame->rbp);
 
     uint64_t cr0, cr2, cr3, cr4, cr8;
     __asm__ volatile(

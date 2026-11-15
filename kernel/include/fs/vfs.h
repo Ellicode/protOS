@@ -11,6 +11,9 @@
 #include <stdint.h>
 #include "types.h"
 
+#define PATH_MAX        4096
+#define PATH_DELIM      '/'
+
 #define S_IFMT      (0170000) 
 #define S_IFSOCK    (0140000) // Socket
 #define S_IFLNK     (0120000) // Symbolic link
@@ -59,10 +62,10 @@ typedef struct superblock_t {
     char        *fs_name;
 } superblock_t;
 
-#define PATH_MAX        4096
-#define PATH_DELIM      '/'
-
 extern ino_t g_curr_ino;
 extern superblock_t *g_rootfs;
 
-void vfs_init();
+int vfs_init();
+
+int kopen(inode_t *parent, const char *path, char *mode, file_descriptor_t **fd);
+size_t kread(file_descriptor_t *fd, void *buffer, size_t count);

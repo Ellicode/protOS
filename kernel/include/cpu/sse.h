@@ -12,6 +12,7 @@
 #define CPUID_FEAT_SSE  (1ULL << 25U)
 #define CPUID_FEAT_SSE2 (1ULL << 26U)
 
-extern int g_sse_enabled;
+// TODO: Replace with g_is_sse_init
+extern char g_sse_enabled;
 
-void fpu_sse_init(void);
+int fpu_sse_init();

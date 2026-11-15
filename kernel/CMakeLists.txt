@@ -10,6 +10,7 @@ add_executable(kernel
     src/ui/fonts/ter-u16n.c
 
     src/std/string.c
+    src/std/errno.c
 
     src/dt/gdt.c
     src/dt/gdt.nasm
@@ -19,6 +20,7 @@ add_executable(kernel
     src/cpu/sse.c
     
     src/interrupts/isr.c
+    src/interrupts/pic.c
     src/interrupts/apic.c
     src/interrupts/lapic.c
     src/interrupts/ioapic.c
@@ -30,6 +32,14 @@ add_executable(kernel
 
     src/fs/vfs.c
     src/fs/tarfs.c
+
+    src/sched/thread.c
+
+    src/user/proc.c
+    src/user/elf.c
+    src/user/syscalls.c
+
+    src/debug/symbols.c
 
     src/boot.c
     src/panic.c

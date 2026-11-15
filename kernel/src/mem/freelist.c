@@ -130,7 +130,7 @@ void fpmm_free_page(void* ptr) {
     ticketlock_unlock(&freelist_pmm_lock, lock1r);
 }
 
-void fpmm_init() {
+int fpmm_init() {
     fpmm_fill(512);
 
     g_pmm.is_defined    = 1;
@@ -141,6 +141,15 @@ void fpmm_init() {
 
     g_pmm.size = fpmm_size;
     g_pmm.used = fpmm_used;
+
+    kdebug("Testing freelist PMM functionality...");
+
+    int ret = 0;
+    void *buf = fpmm_allocate_page();
+    ret = (buf == NULL) ? 1 : 0;
+    fpmm_free_page(buf);
+    
+    return ret;
 }
 
 size_t fpmm_size() {
