@@ -67,7 +67,6 @@ int symbols_init() {
     int res = elf_read(g_boot_info.kernel_file_addr, g_boot_info.kernel_file_size, &elf);
     if (res != 0) { return res; }
 
-    void *shstrtab = g_boot_info.kernel_file_addr + elf.shdrs[elf.header->e_shstrndx].sh_offset;
     for (int i = 0; i < elf.header->e_shnum; i++) {
         elf_section_header_t shdr = elf.shdrs[i];
 

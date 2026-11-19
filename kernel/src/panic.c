@@ -66,9 +66,7 @@ void panic_handler(const char *message, isr_frame_t *frame) {
     }
 
     kprintf("\e[31m!!! KERNEL PANIC !!!\n");
-    double uptime = g_lapic_timer_ticks / 100.0F;
-    kprintf("reason: \"%s\"%s; uptime: %.2fs\n\n", message, extra);
-    kprintf("", uptime);
+    kprintf("reason: \"%s\"%s; uptime: %.2fs\n\n", message, extra, g_lapic_timer_ticks / 100.0F);
     print_symbol((void *)frame->rip);
     print_stacktrace((void *)frame->rbp);
     kprintf("\nregisters:\n");

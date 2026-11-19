@@ -13,6 +13,7 @@
 #include "ui/vfx.h"
 #include "drivers/serial.h"
 #include "std/string.h"
+#include "string.h"
 #include "mem/heap.h"
 #include "debug/logger.h"
 

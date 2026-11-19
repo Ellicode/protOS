@@ -6,11 +6,12 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <string.h>
 #include "debug/logger.h"
-#include "std/string.h"
 #include "mem/heap.h"
 #include "fs/tarfs.h"
 #include "boot.h"
+#include "std/string.h"
 #include "utils/align.h"
 
 superblock_t *g_tarfs_sb;

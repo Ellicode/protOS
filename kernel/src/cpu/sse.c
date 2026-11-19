@@ -6,11 +6,11 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <cpuid.h>
+#include <stdint.h>
 #include "debug/logger.h"
 #include "cpu/sse.h"
 #include "panic.h"
-#include <cpuid.h>
-#include <stdint.h>
 
 char g_sse_enabled = 0;
 

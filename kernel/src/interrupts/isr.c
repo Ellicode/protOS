@@ -29,7 +29,7 @@ isr_frame_t *isr_handler(isr_frame_t *frame) {
             break;
 
         case IRQ_IDT_ENTRY:
-            frame->rax = syscall_handler(frame->rdi, frame->rsi, frame->rdx, frame->rcx, frame->r8, frame->r9);
+            frame->rax = syscall_handler(frame->rax, frame->rdi, frame->rsi, frame->rdx, frame->rcx, frame->r8, frame->r9);
             break;
 
         default:

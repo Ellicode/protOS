@@ -9,17 +9,12 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <limits.h>
-
+#include <string.h>
 #include "mem/vmm.h"
 #include "mem/heap.h"
 #include "boot.h"
 #include "utils/ticketlock.h"
-#include "std/string.h"
 #include "debug/logger.h"
-
-#define HEAP_ALIGNMENT 16
-#define HEAP_PAGE_SIZE 4096
 
 heap_node_t *heap_root = NULL;
 uint64_t heap_size = K_HEAP_MIN_SIZE;
@@ -70,7 +65,7 @@ static void *heap_expand(size_t size) {
     }
 
     size_t required = size + sizeof(heap_node_t);
-    size_t growth = heap_align_up(required, HEAP_PAGE_SIZE);
+    size_t growth = heap_align_up(required, PAGE_SIZE);
 
     if (growth == 0) {
         return NULL;
@@ -79,7 +74,7 @@ static void *heap_expand(size_t size) {
     uint64_t remaining = K_HEAP_MAX_SIZE - heap_size;
 
     if (growth > remaining) {
-        growth = (size_t)(remaining & ~(uint64_t)(HEAP_PAGE_SIZE - 1));
+        growth = (size_t)(remaining & ~(uint64_t)(PAGE_SIZE - 1));
 
         if (growth < required) {
             return NULL;

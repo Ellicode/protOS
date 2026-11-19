@@ -1,12 +1,13 @@
 /**
  * @file        thread.c
- * @brief       Scheduler threads source file
+ * @brief       Scheduler g_threads source file
  * 
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
 #include <stddef.h>
+#include <string.h>
 #include "sched/thread.h"
 #include "user/proc.h"
 #include "utils/ticketlock.h"
@@ -14,63 +15,95 @@
 #include "mem/heap.h"
 #include "mem/vmm.h"
 #include "debug/logger.h"
-#include "std/string.h"
 #include "dt/gdt.h"
 #include "boot.h"
 
-thread_t *threads       = NULL;
-thread_t *current       = NULL;
+thread_t *g_threads     = NULL;
+thread_t *g_curr_thread = NULL;
 int thread_count        = 0;
 ticketlock_t threads_lock;
 
 int sched_init() {
-    threads = kalloc(sizeof(thread_t));
-    if (threads == NULL) { return 1; }
+    g_threads = kalloc(sizeof(thread_t));
+    if (g_threads == NULL) { return 1; }
 
-    threads->prev   = threads;
-    threads->next   = NULL;
-    threads->state  = THREAD_READY;
-    threads->stack  = NULL;
-    threads->ctx    = NULL;
+    g_threads->prev     = g_threads;
+    g_threads->next     = NULL;
+    g_threads->state    = THREAD_READY;
+    g_threads->stack    = NULL;
+    g_threads->ctx      = NULL;
 
-    current         = threads;
-    thread_count    = 1;
+    g_curr_thread       = g_threads;
+    thread_count        = 1;
 
     kdebug("Thread stack size: %d bytes (%f kb)", THREAD_STACK_SIZE, THREAD_STACK_SIZE / 1024.0);
 
     return 0;
 }
 
-isr_frame_t *sched_tick(isr_frame_t *ctx) {
-    current->ctx = ctx;
+void thread_destroy(thread_t *thread) {
+    LL_UNLINK(g_threads, thread);
+    if (thread->proc != NULL) {
+        process_t *proc = thread->proc;
+        proc->thread_count--;
+        if (proc->thread_count == 0) {
+            proc_destroy(proc);
+        }
+    } else {
+        kfree(thread->stack);
+    }
+    if (thread->ctx_owned) { kfree(thread->ctx); }
+    kfree(thread);
 
-    if (current->state == THREAD_RUNNING) {
-        current->state = THREAD_READY;
+    thread_count--;
+    if (thread_count == 1) {
+        kwarn("No user threads remaining. ProtOS will now halt.");
+    }
+}
+
+isr_frame_t *sched_tick(isr_frame_t *ctx) {
+    if (g_curr_thread->ctx_owned) {
+        kfree(g_curr_thread->ctx);
+        g_curr_thread->ctx_owned = 0;
+    }
+    g_curr_thread->ctx = ctx;
+
+    if (g_curr_thread->state == THREAD_RUNNING) {
+        g_curr_thread->state = THREAD_READY;
     }
 
-    thread_t *next = current;
+    thread_t *t = g_threads;
+    while (t != NULL) {
+        thread_t *t_next = t->next;
+        if (t->state == THREAD_TERMINATED && t != g_curr_thread) {
+            thread_destroy(t);
+        }
+        t = t_next;
+    }
+
+    thread_t *next = g_curr_thread;
     do {
-        next = next->next != NULL ? next->next : threads;
-    } while (next->state != THREAD_READY && next != current);
+        next = next->next != NULL ? next->next : g_threads;
+    } while (next->state != THREAD_READY && next != g_curr_thread);
 
     if (next->proc != NULL) {
-        if (current->proc == NULL || next->proc->cr3 != current->proc->cr3) {
+        if (g_curr_thread->proc == NULL || next->proc->cr3 != g_curr_thread->proc->cr3) {
             g_tss.rsp0 = (uint64_t)next->proc->kstack + KERNEL_STACK_SIZE;
             load_cr3((void *)next->proc->cr3);
         }
     } else {
-        if (current->proc != NULL) {
-            load_cr3(g_kern_pml4 - g_boot_info.hhdm);
+        if (g_curr_thread->proc != NULL) {
+            load_cr3((void *)((uintptr_t)g_kern_pml4 - g_boot_info.hhdm));
         }
     }
 
-    current = next;
-    current->state = THREAD_RUNNING;
+    g_curr_thread = next;
+    g_curr_thread->state = THREAD_RUNNING;
     
-    return current->ctx;
+    return g_curr_thread->ctx;
 }
 
-thread_t *uthread_create(uint64_t cr3, void (*rip)()) {
+thread_t *uthread_create(process_t *proc, void (*rip)()) {
     kdebug("Creating user thread (rip=%x)", rip);
 
     int lock1r = ticketlock_lock(&threads_lock);
@@ -86,20 +119,23 @@ thread_t *uthread_create(uint64_t cr3, void (*rip)()) {
         goto failure;
     }
 
-    vmm_map_range((uint64_t *)(cr3 + g_boot_info.hhdm), (void *)USER_STACK_BASE, USER_STACK_SIZE, VMM_USER | VMM_WRITE);
+    vmm_map_range((uint64_t *)(proc->cr3 + g_boot_info.hhdm), (void *)USER_STACK_BASE, USER_STACK_SIZE, VMM_USER | VMM_WRITE);
 
     thread->state       = THREAD_READY;
     thread->stack       = (void *)USER_STACK_BASE;
     thread->ctx         = ctx;
+    thread->ctx_owned   = 1;
     thread->ctx->rip    = (uint64_t)rip;
     thread->ctx->cs     = (uint64_t)GDT_OFFSET_USER_CODE | 3U;
     thread->ctx->ss     = (uint64_t)GDT_OFFSET_USER_DATA | 3U;
     uintptr_t stack_top = (uintptr_t)USER_STACK_BASE + USER_STACK_SIZE;
     thread->ctx->rsp    = (stack_top & ~(uintptr_t)0xFULL) - 8;
     thread->ctx->rflags = 0x202;
+    thread->proc        = proc;
 
     thread_count++;
-    LL_APPEND(thread, threads);
+    proc->thread_count++;
+    LL_APPEND(thread, g_threads);
 
     ticketlock_unlock(&threads_lock, lock1r);
     return thread;
@@ -133,6 +169,7 @@ thread_t *kthread_create(void (*rip)()) {
     thread->state       = THREAD_READY;
     thread->stack       = stack;
     thread->ctx         = ctx;
+    thread->ctx_owned   = 1;
     thread->ctx->rip    = (uint64_t)rip;
     thread->ctx->cs     = (uint64_t)GDT_OFFSET_KERNEL_CODE;
     thread->ctx->ss     = (uint64_t)GDT_OFFSET_KERNEL_DATA;
@@ -141,7 +178,7 @@ thread_t *kthread_create(void (*rip)()) {
     thread->ctx->rflags = 0x202;
 
     thread_count++;
-    LL_APPEND(thread, threads);
+    LL_APPEND(thread, g_threads);
 
     ticketlock_unlock(&threads_lock, lock1r);
     return thread;
@@ -149,4 +186,8 @@ thread_t *kthread_create(void (*rip)()) {
     failure:
     ticketlock_unlock(&threads_lock, lock1r);
     return NULL;
+}
+
+void thread_stop(thread_t *thread) {
+    thread->state = THREAD_TERMINATED;
 }

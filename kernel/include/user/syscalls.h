@@ -8,6 +8,8 @@
 
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
+#include "user/proc.h"
 
 #define MSR_EFER    0xC0000080
 #define MSR_STAR    0xC0000081
@@ -17,4 +19,19 @@
 #define EFER_SCE    (1ULL << 0ULL)
 #define RFLAGS_IF   (1ULL << 9ULL)
 
-uint64_t syscall_handler(uint64_t arg1, uint64_t arg2, uint64_t arg3, uint64_t arg4, uint64_t arg5, uint64_t arg6);
+enum {
+    DBG_START = 511,
+
+    DBG_LOG = 512,
+};
+
+static inline int user_ptr_validate(const void *ptr, size_t len) {
+    return ((ptr + len) <= (void *)USER_SPACE_MAX);
+}
+
+typedef int64_t (*syscall_t)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+
+void sys_exit(int status);
+void sys_dbg_log(char *msg);
+
+int64_t syscall_handler(uint64_t num, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6);

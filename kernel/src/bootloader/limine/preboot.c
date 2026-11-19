@@ -6,8 +6,8 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <string.h>
 #include "_deps/limine.h"
-#include "std/string.h"
 #include "boot.h"
 
 __attribute__((used, section(".limine_requests"))) static volatile struct limine_framebuffer_request framebuffer_request = {

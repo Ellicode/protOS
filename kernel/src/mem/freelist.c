@@ -34,7 +34,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
-#include "std/string.h"
+#include <string.h>
 #include "mem/pmm.h"
 #include "mem/vmm.h"
 #include "mem/freelist.h"
@@ -107,7 +107,7 @@ void* fpmm_allocate_page() {
     }
     
     if (freelist_pmm_head == NULL) {
-        kwarn("out of memory!\n");
+        kwarn("Out of memory");
     }
 
     freelist_pmm_node_t* node = freelist_pmm_head;

@@ -6,23 +6,24 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <errno.h>
+#include <string.h>
 #include "mem/heap.h"
-#include "std/string.h"
-#include "std/errno.h"
 #include "fs/vfs.h"
 #include "fs/tarfs.h"
 #include "debug/logger.h"
+#include "std/string.h"
 
 ino_t g_curr_ino = 0;
 superblock_t *g_rootfs = NULL;
 
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (!parent->parent_sb) {
-        kwarn("inode %d does not have a parent superblock", parent->id);
+        kwarn("Fnode %d does not have a parent superblock", parent->id);
         return NULL;
     }
     if (!parent->parent_sb->ops.lookup) {
-        kwarn("filesystem \"%s\" does not support LOOKUP", parent->parent_sb->fs_name);
+        kwarn("Filesystem \"%s\" does not support LOOKUP", parent->parent_sb->fs_name);
         return NULL;
     }
 

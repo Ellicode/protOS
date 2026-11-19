@@ -7,9 +7,9 @@
 */
 
 #include <cpuid.h>
+#include <string.h>
 #include "debug/logger.h"
 #include "cpu/acpi.h"
-#include "std/string.h"
 #include "utils/io.h"
 #include "dt/idt.h"
 #include "interrupts/apic.h"
@@ -106,7 +106,6 @@ int apic_init() {
     ioapic_fill();
 
     lapic_timer_init();
-    enable_interrupts();
 
     return 0;
 }

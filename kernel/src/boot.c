@@ -36,6 +36,8 @@ void kboot() {
         return;
     }
 
+    disable_interrupts();
+
     msr_check();
     serial_init();
 
@@ -65,8 +67,7 @@ void kboot() {
 
     kinfo("Welcome to \e[36mProtOS\e[37m! Enjoy your stay :3");
 
-    // __asm__ volatile ("int $0x80");
-
+    enable_interrupts();
     spawn("/bin/test");
 
     while (1) {

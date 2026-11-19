@@ -6,6 +6,8 @@
  * @copyright   Copyright (c) 2026 Ellicode
 */
 
+#include <errno.h>
+#include <string.h>
 #include "debug/logger.h"
 #include "mem/vmm.h"
 #include "mem/pmm.h"
@@ -13,7 +15,6 @@
 #include "utils/ticketlock.h"
 #include "utils/msr.h"
 #include "boot.h"
-#include "std/string.h"
 
 uint64_t *g_kern_pml4 __attribute__((aligned(PAGE_SIZE)));
 ticketlock_t vmm_lock = { 0 };
@@ -158,6 +159,55 @@ uint64_t *vmm_create_pml4() {
     return (uint64_t *)virt;
 }
 
+int vmm_destroy_pml4(uint64_t *pml4) {
+    if (pml4 == NULL) { return EINVAL; }
+
+    for (int i = 0; i < 256; i++) {
+        uint64_t pml4e = pml4[i];
+        if (!(pml4e & VMM_PRESENT)) { continue; }
+
+        void *pdpt_phys = (void *)(pml4e & PTE_ADDR_MASK);
+        if (pdpt_phys == NULL) { continue; }
+        uint64_t *pdpt = pdpt_phys + g_boot_info.hhdm;
+
+        for (int j = 0; j < 512; j++) {
+            uint64_t pdpte = pdpt[j];
+            if (!(pdpte & VMM_PRESENT)) { continue; }
+            if (pdpte & VMM_HUGE) { continue; }
+
+            void *pd_phys = (void *)(pdpte & PTE_ADDR_MASK);
+            if (pd_phys == NULL) { continue; }
+            uint64_t *pd = pd_phys + g_boot_info.hhdm;
+            
+            for (int k = 0; k < 512; k++) {
+                uint64_t pde = pd[k];
+                if (!(pde & VMM_PRESENT)) { continue; }
+                if (pde & VMM_HUGE) { continue; }
+
+                void *pt_phys = (void *)(pde & PTE_ADDR_MASK);
+                if (pt_phys == NULL) { continue; }
+                uint64_t *pt = pt_phys + g_boot_info.hhdm;
+                
+                for (int l = 0; l < 512; l++) {
+                    uint64_t pte = pt[l];
+                    if (!(pte & VMM_PRESENT)) { continue; }
+                    
+                    void *paddr = (void *)(pte & PTE_ADDR_MASK);
+                    if (paddr == NULL) { continue; }
+
+                    pfree(paddr);
+                }
+                pfree(pt_phys);
+            }
+            pfree(pd_phys);
+        }
+        pfree(pdpt_phys);
+    }
+    pfree((void *)((uint64_t)pml4 - g_boot_info.hhdm));
+
+    return 0;
+}
+
 static inline void *phys_to_hhdm(uint64_t phys) {
     return (void *)(phys + g_boot_info.hhdm);
 }
@@ -219,7 +269,7 @@ int vmm_init() {
 
     // Map hhdm
     kdebug("\e[30;47m OFFSET  BASE                SIZE                TYPE \e[0m");
-    for (int i = 0; i < g_boot_info.memmap_entry_count; i++) {
+    for (uint64_t i = 0; i < g_boot_info.memmap_entry_count; i++) {
         memmap_entry_t entry = g_boot_info.memmap[i];
         if (entry.length == 0 || entry.type == BOOT_MEM_FRAMEBUFFER) { continue; }
         vmm_map_range_phys(g_kern_pml4, (void *)entry.base + g_boot_info.hhdm, (void *)entry.base, entry.length, VMM_WRITE);

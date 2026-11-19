@@ -6,10 +6,10 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <errno.h>
+#include <string.h>
 #include "user/elf.h"
 #include "fs/vfs.h"
-#include "std/string.h"
-#include "std/errno.h"
 #include "utils/align.h"
 #include "debug/logger.h"
 #include "mem/heap.h"

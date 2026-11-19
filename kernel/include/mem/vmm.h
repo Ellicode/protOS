@@ -39,6 +39,7 @@ extern void *kernel_end;
 
 int vmm_init();
 uint64_t *vmm_create_pml4();
+int vmm_destroy_pml4(uint64_t *pml4);
 void *vmm_virt_to_phys(uint64_t *pml4, void *virt);
 void vmm_map_range(uint64_t *pml4, void *virt, size_t size, uint64_t flags);
 void vmm_map_range_phys(uint64_t *pml4, void *virt, void *phys, size_t size, uint64_t flags);

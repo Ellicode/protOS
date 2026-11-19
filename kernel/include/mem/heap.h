@@ -15,6 +15,7 @@
 #define K_HEAP_MIN_SIZE      0x0000000000400000ULL // 4 MiB
 #define K_HEAP_MAX_SIZE      0x0000100000000000ULL
 
+#define HEAP_ALIGNMENT 16
 #define HEAP_FREE (1U >> 0U)
 
 typedef struct heap_node_t {

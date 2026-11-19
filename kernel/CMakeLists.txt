@@ -10,7 +10,6 @@ add_executable(kernel
     src/ui/fonts/ter-u16n.c
 
     src/std/string.c
-    src/std/errno.c
 
     src/dt/gdt.c
     src/dt/gdt.nasm
@@ -34,10 +33,14 @@ add_executable(kernel
     src/fs/tarfs.c
 
     src/sched/thread.c
+    src/sched/yield.asm
 
     src/user/proc.c
     src/user/elf.c
     src/user/syscalls.c
+
+    src/user/syscall/exit.c
+    src/user/syscall/debug.c
 
     src/debug/symbols.c
 
@@ -49,6 +52,8 @@ add_executable(kernel
 target_compile_definitions(kernel PRIVATE
     PROTO_DEBUG
 )
+
+target_link_libraries(kernel PRIVATE libc)
 
 target_compile_options(kernel PRIVATE
     $<$<COMPILE_LANGUAGE:C>:

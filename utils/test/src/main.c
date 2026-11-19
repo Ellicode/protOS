@@ -1,3 +1,8 @@
+#include <stdint.h>
+#include <sys/syscall.h>
+
 int main() {
-    __asm__ volatile ("int $0x80");
+    char *msg = "Haii";
+
+    syscall(512, (uint64_t)msg, 0, 0, 0, 0, 0);
 }
