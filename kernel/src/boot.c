@@ -38,8 +38,8 @@ void kboot() {
 
     disable_interrupts();
 
-    msr_check();
     serial_init();
+    cmdline_init();
 
     kinfo("Boot protocol: \"%s\"", g_boot_info.protocol);
 
@@ -55,7 +55,6 @@ void kboot() {
     INIT(tty_init, "TTY");
     INIT(sched_init, "Scheduler");
     INIT(apic_init, "APIC");
-    cmdline_split();
 
     kinfo("Welcome to \e[36mProtOS\e[37m! Enjoy your stay :3");
     

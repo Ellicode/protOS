@@ -18,6 +18,7 @@ add_library(libc
     src/string/strtok.c
     src/string/strtok_r.c
 
+    src/stdlib/atoi.c
     src/stdlib/strtol.c
     src/stdlib/core.c
 

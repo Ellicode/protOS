@@ -6,6 +6,7 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <stdlib.h>
 #include <string.h>
 #include "debug/logger.h"
 #include "boot/cmdline.h"
@@ -14,11 +15,65 @@
 static cmdline_chunk    cmdline_args[CMDLINE_ARGS_MAX];
 static size_t           cmdline_args_len = 0;
 
-void cmdline_parse(cmdline_chunk chunk) {
-    
+static cmdline_chunk *cmdline_has(const char *key) {
+    if (key == NULL) { return 0; }
+    size_t key_len = strlen(key);
+
+    for (size_t i = 0; i < cmdline_args_len; i++) {
+        cmdline_chunk *arg = &cmdline_args[i];
+
+        if (arg->length < key_len) { continue; }
+        if (memcmp(arg->start, key, key_len) == 0 && (arg->length == key_len || arg->start[key_len] == '=')) {
+            return arg;
+        }
+    }
+
+    return NULL;
 }
 
-void cmdline_push(const char *start, size_t len) {
+size_t cmdline_get(const char *key, char **out) {
+    cmdline_chunk *chunk = cmdline_has(key);
+    if (chunk == NULL) {
+        kdebug("Command line argument \"%s\" not found", key);
+        return -1;
+    }
+
+    size_t key_len = strlen(key);
+    char *start = chunk->start + key_len + 1;
+    size_t len = chunk->length - (key_len + 1);
+
+    if (*start == '\'' || *start == '"') {
+        start++;
+        len -= 2;
+    }
+    *out = start;
+
+    return len;
+}
+
+char cmdline_get_bool(const char *key) {
+    cmdline_chunk *chunk = cmdline_has(key);
+    if (chunk == NULL) { return 0; }
+
+    size_t key_len = strlen(key);
+    char *start = chunk->start + key_len + 1;
+
+    if (*start == '0') { return 0; }
+
+    return 1;
+}
+
+int cmdline_get_int(const char *key) {
+    char *val;
+    size_t len = cmdline_get(key, &val);
+
+    char buf[255];
+    strncpy(buf, val, len);
+
+    return atoi(buf);
+}
+
+static void cmdline_push(const char *start, size_t len) {
     if (cmdline_args_len > CMDLINE_ARGS_MAX) { return; }
     cmdline_args[cmdline_args_len++] = (cmdline_chunk) {
         .start = start,
@@ -27,7 +82,7 @@ void cmdline_push(const char *start, size_t len) {
 }
 
 // Thanks a lot Adrian for this beautifully made tokenizer <3
-void cmdline_split() {
+void cmdline_init() {
     size_t len = strlen(g_boot_info.cmdline);
     if (len > CMDLINE_MAX) {
         kerror("Command line is too long! Please shrink it down to %d characters.", CMDLINE_MAX);
@@ -71,7 +126,8 @@ void cmdline_split() {
     }
 
     if (quote_char != 0 || escape_next) {
-        kdebug("Parsing ended with an unterminated string");
+        kerror("Parsing ended with an unterminated string");
+        return;
     }
 
     if (start != NULL) {
@@ -81,4 +137,10 @@ void cmdline_split() {
     for (size_t i = 0; i < cmdline_args_len; i++) {
         kdebug("'%.*s'", cmdline_args[i].length, cmdline_args[i].start);
     }
+
+    char *val;
+    size_t test_len = cmdline_get("a", &val);
+    kdebug("a=\e[93m%.*s\e[m", test_len, val);
+    kdebug("b=\e[93m%d\e[m", cmdline_get_bool("b"));
+    kdebug("c=\e[93m%d\e[m", cmdline_get_int("c"));
 }
