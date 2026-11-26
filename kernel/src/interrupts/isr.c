@@ -10,8 +10,9 @@
 #include "interrupts/isr.h"
 #include "interrupts/lapic.h"
 #include "drivers/pit.h"
+#include "drivers/serial.h"
 #include "debug/logger.h"
-#include "user/syscalls.h"
+#include "user/syscall.h"
 #include "sched/thread.h"
 #include "panic.h"
 
@@ -26,6 +27,10 @@ isr_frame_t *isr_handler(isr_frame_t *frame) {
 
         case IRQ_PIT_TIMER:
             g_pit_ticks++;
+            break;
+
+        case IRQ_COM1:
+            serial_irq_handler();
             break;
 
         case IRQ_IDT_ENTRY:

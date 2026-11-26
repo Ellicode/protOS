@@ -12,5 +12,6 @@
 #define SERIAL_PORT 0x3F8
 
 int serial_init();
-void serial_write(unsigned char c);
-unsigned char serial_read();
+void serial_write(char c);
+char serial_read();
+void serial_irq_handler();

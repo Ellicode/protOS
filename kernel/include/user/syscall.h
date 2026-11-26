@@ -1,5 +1,5 @@
 /**
- * @file        syscalls.h
+ * @file        syscall.h
  * @brief       System calls source file
  * 
  * @author      Elliot Laborieux
@@ -19,19 +19,15 @@
 #define EFER_SCE    (1ULL << 0ULL)
 #define RFLAGS_IF   (1ULL << 9ULL)
 
-enum {
-    DBG_START = 511,
-
-    DBG_LOG = 512,
-};
-
 static inline int user_ptr_validate(const void *ptr, size_t len) {
-    return ((ptr + len) <= (void *)USER_SPACE_MAX);
+    return ptr != NULL && ((ptr + len) <= (void *)USER_SPACE_MAX);
 }
 
 typedef int64_t (*syscall_t)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 
 void sys_exit(int status);
-void sys_dbg_log(char *msg);
+int sys_open(const char *path, int oflag);
+ssize_t sys_write(int fd, const void *buffer, size_t count);
+ssize_t sys_read(int fd, void *buffer, size_t count);
 
 int64_t syscall_handler(uint64_t num, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6);

@@ -13,6 +13,6 @@
 void show_cursor();
 void hide_cursor();
 void print_char(char c);
-void print(char *str);
+void print(const char *str);
 int kprintf(const char *restrict format, ...);
 int fbcon_init();

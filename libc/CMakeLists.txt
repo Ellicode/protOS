@@ -18,7 +18,15 @@ add_library(libc
     src/string/strtok.c
     src/string/strtok_r.c
 
-    src/stdlib.c
+    src/stdlib/strtol.c
+    src/stdlib/core.c
+
+    src/stdio/vsnprintf.c
+    src/stdio/snprintf.c
+    src/stdio/printf.c
+
+    src/unistd.c
+    src/fcntl.c
 )
 
 target_include_directories(libc PUBLIC
@@ -35,14 +43,7 @@ target_compile_options(libc PRIVATE
 )
 
 add_library(crt0 OBJECT
-    crt0.c
+    crt0.asm
 )
 
 target_link_libraries(crt0 PRIVATE proto)
-
-target_compile_options(crt0 PRIVATE
-    -m64
-    -ffreestanding
-    -fno-stack-protector
-    -fno-builtin
-)

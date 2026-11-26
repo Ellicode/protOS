@@ -55,8 +55,8 @@ static size_t total_lazy_loaded_bytes = 0;
 void fpmm_fill(uint64_t pages) {
     uint64_t pages_added = 0;
 
-    while (freelist_pmm_fill_entry < g_boot_info.memmap_entry_count && pages_added < pages) {
-        memmap_entry_t entry = g_boot_info.memmap[freelist_pmm_fill_entry];
+    while (freelist_pmm_fill_entry < g_boot_info.memmap.count && pages_added < pages) {
+        memmap_entry_t entry = g_boot_info.memmap.entries[freelist_pmm_fill_entry];
 
         if (entry.type != LIMINE_MEMMAP_USABLE && entry.type != LIMINE_MEMMAP_BOOTLOADER_RECLAIMABLE) {
             freelist_pmm_fill_entry++;
@@ -158,8 +158,8 @@ size_t fpmm_size() {
     }
 
     size_t accumulated_size = 0;
-    for (uint64_t i = 0; i < g_boot_info.memmap_entry_count; i++) {
-        memmap_entry_t entry = g_boot_info.memmap[i];
+    for (uint64_t i = 0; i < g_boot_info.memmap.count; i++) {
+        memmap_entry_t entry = g_boot_info.memmap.entries[i];
         accumulated_size += entry.length;
     }
 

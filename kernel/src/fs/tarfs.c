@@ -6,6 +6,8 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include "debug/logger.h"
 #include "mem/heap.h"
@@ -102,12 +104,12 @@ static tarfs_node_t *tarfs_map_path(tarfs_node_t *root, ustar_node_t *header) {
 static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
     tarfs_node_t *node = parent->data;
     tarfs_node_t *out_node = tarfs_find_child(node, name);
-    if (out_node == NULL) { return 2; } // ENOENT
+    if (out_node == NULL) { return ENOENT; }
     *out = &out_node->inode;
     return 0;
 }
 
-static size_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
+static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
     if (buffer == NULL) { return -1; }
 
     tarfs_node_t *node = fd->inode->data;
@@ -120,11 +122,11 @@ static size_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
     void *data = node->addr + fd->off;    
     memcpy(buffer, data, to_read); 
 
-    return to_read;
+    return (ssize_t)to_read;
 }
 
 superblock_t *tarfs_init() {
-    if (g_boot_info.modules_count == 0) { 
+    if (g_boot_info.modules.count == 0) { 
         kerror("No boot modules detected. Please check your %s bootloader configuration.", g_boot_info.protocol);
         return NULL;
     }
@@ -143,7 +145,7 @@ superblock_t *tarfs_init() {
 
     g_tarfs_root->inode.parent_sb   = g_tarfs_sb;
 
-    boot_module_t initrd = g_boot_info.modules[0];
+    boot_module_t initrd = g_boot_info.modules.entries[0];
 
     ustar_node_t *header = (ustar_node_t *)initrd.address;
     size_t offset = 0;
@@ -161,7 +163,7 @@ superblock_t *tarfs_init() {
 
         offset += 512 + ROUND_UP(parsed_size, 512);
         header = (ustar_node_t *)((uintptr_t)initrd.address + offset);
-    }   
+    }
 
     return g_tarfs_sb;
 }

@@ -1,5 +1,5 @@
 /**
- * @file        stdlib.c
+ * @file        core.c
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode
  */

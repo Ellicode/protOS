@@ -9,7 +9,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
-#include "types.h"
+#include <sys/types.h>
 
 #define PATH_MAX        4096
 #define PATH_DELIM      '/'
@@ -46,26 +46,25 @@ typedef struct file_descriptor_t {
     int         instances;
 } file_descriptor_t;
 
-
-typedef struct vfs_ops_t {
+typedef struct file_ops_t {
     int (*lookup) (inode_t *parent, const char *name, inode_t **out);
 
     int (*seek) (file_descriptor_t *fd, const void *off, size_t count, int whence);
-    size_t (*read) (file_descriptor_t *fd, void *buffer, size_t count);
-    size_t (*write) (file_descriptor_t *fd, const void *buffer, size_t count);
-} vfs_ops_t;
-
+    ssize_t (*read) (file_descriptor_t *fd, void *buffer, size_t count);
+    ssize_t (*write) (file_descriptor_t *fd, const void *buffer, size_t count);
+} file_ops_t;
 
 typedef struct superblock_t {
     inode_t     *root;
-    vfs_ops_t   ops;
+    file_ops_t  ops;
     char        *fs_name;
 } superblock_t;
 
 extern ino_t g_curr_ino;
 extern superblock_t *g_rootfs;
 
-int vfs_init();
+int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t **fd);
+ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count);
+ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count);
 
-int kopen(inode_t *parent, const char *path, char *mode, file_descriptor_t **fd);
-size_t kread(file_descriptor_t *fd, void *buffer, size_t count);
+int vfs_init();

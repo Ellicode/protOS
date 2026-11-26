@@ -9,6 +9,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "boot/cmdline.h"
 
 #define MAX_MEMMAP_ENTRIES  64
 #define MAX_MODULES         8
@@ -41,34 +42,6 @@ typedef struct memmap_entry_t {
     uint64_t type;
 } memmap_entry_t;
 
-typedef struct boot_module_t {
-    void    *address;
-    size_t  size;
-    char    path[100];
-} boot_module_t;
-
-typedef struct boot_info_t {
-    int             is_defined;
-    char            *protocol;
-
-    uint64_t        hhdm;
-    framebuffer_t   framebuffer;
-
-    memmap_entry_t  memmap[MAX_MEMMAP_ENTRIES];
-    uint64_t        memmap_entry_count;
-
-    boot_module_t   modules[MAX_MODULES];
-    uint64_t        modules_count;
-
-    void            *kernel_phys;
-    void            *kernel_virt;
-
-    void            *kernel_file_addr;
-    size_t          kernel_file_size;
-
-    void            *rsdp;
-} boot_info_t;
-
 typedef enum {
     BOOT_MEM_USABLE,
     BOOT_MEM_RESERVED,
@@ -80,5 +53,42 @@ typedef enum {
     BOOT_MEM_FRAMEBUFFER,
     BOOT_MEM_RESERVED_MAPPED,
 } boot_mem_type_t;
+
+typedef struct boot_module_t {
+    void    *address;
+    size_t  size;
+    char    path[100];
+} boot_module_t;
+
+typedef struct memmap_t {
+    memmap_entry_t  entries[MAX_MEMMAP_ENTRIES];
+    size_t          count;
+} memmap_t;
+
+typedef struct modules_t {
+    boot_module_t   entries[MAX_MODULES];
+    size_t          count;
+} modules_t;
+
+typedef struct kernel_t {
+    void    *phys;
+    void    *virt;
+
+    void    *file_addr;
+    size_t  file_size;
+} kernel_t;
+
+typedef struct boot_info_t {
+    int             is_defined;
+    char            *protocol;
+
+    uint64_t        hhdm;
+    framebuffer_t   framebuffer;
+    memmap_t        memmap;
+    modules_t       modules;
+    kernel_t        kernel;
+    void            *rsdp;
+    char            cmdline[CMDLINE_MAX];
+} boot_info_t;
 
 extern boot_info_t g_boot_info;

@@ -28,6 +28,8 @@ static inline void invlpg(void *virt) {
 }
 
 uint64_t* vmm_get_or_create_table(uint64_t *entry, uint64_t flags) {
+    flags &= ~VMM_NX;
+
     if (*entry & VMM_PRESENT) {
         *entry |= VMM_WRITE | flags;
         uint64_t phys = ((*entry >> 12U) & 0x1FFFFFFFFULL) << 12U;
@@ -265,15 +267,15 @@ int vmm_init() {
 
     // Map kernel
     size_t ksize = (uint64_t)&kernel_end - (uint64_t)&kernel_start;
-    vmm_map_range_phys(g_kern_pml4, g_boot_info.kernel_virt, g_boot_info.kernel_phys, ksize, VMM_WRITE);
+    vmm_map_range_phys(g_kern_pml4, g_boot_info.kernel.virt, g_boot_info.kernel.phys, ksize, VMM_WRITE);
 
     // Map hhdm
     kdebug("\e[30;47m OFFSET  BASE                SIZE                TYPE \e[0m");
-    for (uint64_t i = 0; i < g_boot_info.memmap_entry_count; i++) {
-        memmap_entry_t entry = g_boot_info.memmap[i];
+    for (uint64_t i = 0; i < g_boot_info.memmap.count; i++) {
+        memmap_entry_t entry = g_boot_info.memmap.entries[i];
         if (entry.length == 0 || entry.type == BOOT_MEM_FRAMEBUFFER) { continue; }
         vmm_map_range_phys(g_kern_pml4, (void *)entry.base + g_boot_info.hhdm, (void *)entry.base, entry.length, VMM_WRITE);
-        kdebug("\e[40m %-6d  0x%-16x  0x%-16x  %4d \e[0m", i, g_boot_info.memmap[i].base, g_boot_info.memmap[i].length, g_boot_info.memmap[i].type);
+        kdebug("\e[40m %-6d  0x%-16x  0x%-16x  %4d \e[0m", i, g_boot_info.memmap.entries[i].base, g_boot_info.memmap.entries[i].length, g_boot_info.memmap.entries[i].type);
     }
 
     // Map framebuffer

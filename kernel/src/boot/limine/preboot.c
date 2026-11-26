@@ -45,6 +45,11 @@ __attribute__((used, section(".limine_requests"))) static volatile struct limine
     .revision = 0,
 };
 
+__attribute__((used, section(".limine_requests"))) static volatile struct limine_executable_cmdline_request cmdline_request = {
+    .id = LIMINE_EXECUTABLE_CMDLINE_REQUEST_ID,
+    .revision = 0,
+};
+
 static int memmap_entry_types[] = {
     [LIMINE_MEMMAP_USABLE] = BOOT_MEM_USABLE,
     [LIMINE_MEMMAP_RESERVED] = BOOT_MEM_RESERVED,
@@ -79,24 +84,24 @@ void limine_preboot() {
     }
 
     if (memmap_request.response) {
-        g_boot_info.memmap_entry_count  = (int)memmap_request.response->entry_count;
-        for (uint64_t i = 0; i < g_boot_info.memmap_entry_count; i++) {
+        g_boot_info.memmap.count = (int)memmap_request.response->entry_count;
+        for (uint64_t i = 0; i < g_boot_info.memmap.count; i++) {
             struct limine_memmap_entry *entry = memmap_request.response->entries[i];
 
-            g_boot_info.memmap[i].base      = entry->base;
-            g_boot_info.memmap[i].length    = entry->length;
-            g_boot_info.memmap[i].type      = memmap_entry_types[entry->type];
+            g_boot_info.memmap.entries[i].base      = entry->base;
+            g_boot_info.memmap.entries[i].length    = entry->length;
+            g_boot_info.memmap.entries[i].type      = memmap_entry_types[entry->type];
         }
     }
 
     if (module_request.response) {
-        g_boot_info.modules_count       = (int)module_request.response->module_count;
-        for (uint64_t i = 0; i < g_boot_info.modules_count; i++) {
+        g_boot_info.modules.count = (int)module_request.response->module_count;
+        for (uint64_t i = 0; i < g_boot_info.modules.count; i++) {
             struct limine_file *entry = module_request.response->modules[i];
 
-            g_boot_info.modules[i].address  = entry->address;
-            g_boot_info.modules[i].size     = (size_t)entry->size;
-            strncpy(g_boot_info.modules[i].path, entry->path, 100);
+            g_boot_info.modules.entries[i].address  = entry->address;
+            g_boot_info.modules.entries[i].size     = (size_t)entry->size;
+            strncpy(g_boot_info.modules.entries[i].path, entry->path, 100);
         }
     }
 
@@ -105,8 +110,8 @@ void limine_preboot() {
     }
 
     if (executable_address_request.response) {
-        g_boot_info.kernel_phys         = (void *)executable_address_request.response->physical_base;
-        g_boot_info.kernel_virt         = (void *)executable_address_request.response->virtual_base;
+        g_boot_info.kernel.phys         = (void *)executable_address_request.response->physical_base;
+        g_boot_info.kernel.virt         = (void *)executable_address_request.response->virtual_base;
     }
 
     if (rsdp_request.response) {
@@ -114,7 +119,11 @@ void limine_preboot() {
     }
 
     if (executable_file_request.response) {
-        g_boot_info.kernel_file_addr    = executable_file_request.response->executable_file->address;
-        g_boot_info.kernel_file_size    = executable_file_request.response->executable_file->size;
+        g_boot_info.kernel.file_addr    = executable_file_request.response->executable_file->address;
+        g_boot_info.kernel.file_size    = (size_t)executable_file_request.response->executable_file->size;
+    }
+
+    if (cmdline_request.response) {
+        strncpy(g_boot_info.cmdline, cmdline_request.response->cmdline, CMDLINE_MAX);
     }
 }

@@ -17,10 +17,11 @@ void draw_char(
 ) {
    if (c < ASCII_OFFSET) { return; }
 
-    for (int row = 0; row < FONT_HEIGHT; row++) {
-        uint8_t row_data = g_console_font[c - ASCII_OFFSET][row];
-        for (int col = 0; col < FONT_WIDTH; col++) {
-            put_pixel(fb, x + col, y + row, (row_data & (1U << ((FONT_WIDTH - 1U) - col))) ? fg : bg); 
+    for (unsigned char row = 0; row < FONT_HEIGHT; row++) {
+        unsigned char row_data = g_console_font[c][row];
+        for (unsigned char col = 0; col < FONT_WIDTH; col++) {
+            char pixel_on = FONT_FLIP_X ? (row_data & (1U << ((FONT_WIDTH - 1U) - col))) : (row_data & 1U << col);
+            put_pixel(fb, x + col, y + row, pixel_on ? fg : bg); 
         }
     }
 }

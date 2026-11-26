@@ -8,7 +8,9 @@
 
 #include <errno.h>
 #include <string.h>
+#include <fcntl.h>
 #include "user/elf.h"
+#include "user/proc.h"
 #include "fs/vfs.h"
 #include "utils/align.h"
 #include "debug/logger.h"
@@ -45,7 +47,7 @@ int elf_open(const char *path, elf_t *elf) {
     if (path == NULL || elf == NULL) { return EINVAL; }
     
     file_descriptor_t *fd;
-    int res = kopen(NULL, path, "r", &fd);
+    int res = kopen(NULL, path, O_RDONLY, &fd);
     if (res != 0) {
         kerror("Could not open ELF file at \"%s\": %s", path, strerror(res));
         return res;
@@ -111,7 +113,7 @@ static int elf_load_phdr(elf_t *elf, elf_program_header_t *phdr, void *base, uin
 uint64_t elf_load(elf_t *elf, uint64_t *pml4) {
     if (elf == NULL || pml4 == NULL) { return EINVAL; }
 
-    void *load_base = (elf->header->e_type == ET_DYN) ? USER_LOAD_BASE : 0;
+    void *load_base = (elf->header->e_type == ET_DYN) ? (void *)USER_LOAD_BASE : 0;
 
     for (int i = 0; i < elf->header->e_phnum; i++) {
         elf_program_header_t phdr = elf->phdrs[i];

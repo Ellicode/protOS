@@ -8,6 +8,7 @@
  */
 
 #include "utils/io.h"
+#include "debug/logger.h"
 #include "drivers/serial.h"
 
 int serial_init() {
@@ -37,12 +38,34 @@ static inline unsigned int is_transmit_empty() {
     return inb(SERIAL_PORT + 5) & 0x20U;
 }
 
-void serial_write(unsigned char c) {
+void serial_write(char c) {
     while (is_transmit_empty() == 0) {};
     outb(SERIAL_PORT, c);
 }
 
-unsigned char serial_read() {
-    while (is_transmit_empty() == 0) {};
+static inline unsigned int is_data_ready() {
+    return inb(SERIAL_PORT + 5) & 0x01U;
+}
+
+char serial_read() {
+    while (is_data_ready() == 0) {};
     return inb(SERIAL_PORT);
+}
+
+void serial_irq_handler() {
+    char c = serial_read();
+    if (c == 0x7F)  { 
+        serial_write('\b');
+        print_char('\b');
+        serial_write(' ');
+        print_char(' ');
+        serial_write('\b');
+        print_char('\b');
+        // TODO: WTF IS THAT
+        return;
+    }
+    if (c == 0xD)   { c = '\n'; }
+    serial_write(c);
+    print_char(c);
+    // TODO: Replace with actual TTY logic
 }

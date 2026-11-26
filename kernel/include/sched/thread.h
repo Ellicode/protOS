@@ -7,8 +7,8 @@
  */
 
 #pragma once
+#include <sys/types.h>
 #include "interrupts/isr.h"
-#include "types.h"
 
 typedef struct process_t process_t;
 
@@ -23,7 +23,7 @@ enum {
 
 typedef struct thread_t {
     isr_frame_t     *ctx;
-    char            ctx_owned;      // ctx is the kalloc'd initial frame, not a saved stack frame
+    char            ctx_owned;
     void            *stack;
     char            state;
     process_t       *proc;

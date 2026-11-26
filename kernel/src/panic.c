@@ -6,6 +6,7 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <stdio.h>
 #include "dt/idt.h"
 #include "sched/thread.h"
 #include "debug/logger.h" 
@@ -13,6 +14,7 @@
 #include "std/string.h"
 #include "debug/symbols.h"
 #include "interrupts/apic.h"
+#include "user/proc.h"
 
 const char *panic_messages[] = {
     [EXC_DIVISION_ERROR]        = "DIVISION ERROR",
@@ -55,13 +57,47 @@ void print_stacktrace(void *rbp) {
     }
 }
 
+void segfault(isr_frame_t *frame) {
+    if (g_curr_thread->proc == NULL) {
+        kprintf("Segmentation fault (core dumped).");
+        return;
+    }
+
+    uint64_t cr2;
+    __asm__ volatile(
+        "mov %%cr2, %0"
+        : "=r"(cr2)
+    );
+
+    kprintf(
+        "\e[0m%s[%d]: segfault at %016x ip %016x sp %016x error %d\n",
+        g_curr_thread->proc->path,
+        g_curr_thread->proc->id,
+        cr2,
+        frame->rip,
+        frame->rsp,
+        frame->error_code
+    );
+
+    proc_stop(g_curr_thread->proc);
+    sched_yield();
+}
+
 void panic_handler(const char *message, isr_frame_t *frame) {
     char extra[255] = "";
     if (frame->vector == EXC_PAGE_FAULT) {
+        int user = !!(frame->error_code & (1ULL << 2U));
+        int write = !!(frame->error_code & (1ULL << 1U));
+        int present = !!(frame->error_code & (1ULL << 0U));
+
+        if (user) {
+            segfault(frame);
+        }
+
         snprintf(extra, 255, " (user=%d, write=%d, present=%d)", 
-            frame->error_code & (1ULL >> 2U),
-            frame->error_code & (1ULL >> 1U),
-            frame->error_code & (1ULL >> 0U)
+            !!(frame->error_code & (1ULL << 2U)),
+            !!(frame->error_code & (1ULL << 1U)),
+            !!(frame->error_code & (1ULL << 0U))
         );
     }
 
@@ -73,7 +109,7 @@ void panic_handler(const char *message, isr_frame_t *frame) {
     kprintf("rax: 0x%-16x rbx: 0x%-16x rcx: 0x%-16x rdx: 0x%-16x\n", frame->rax, frame->rbx, frame->rcx, frame->rdx);
     kprintf("r8:  0x%-16x r9:  0x%-16x r10: 0x%-16x r11: 0x%-16x\n", frame->r8, frame->r9, frame->r10, frame->r11);
     kprintf("r12: 0x%-16x r13: 0x%-16x r14: 0x%-16x r15: 0x%-16x\n", frame->r12, frame->r13, frame->r14, frame->r15);
-    kprintf("rdi: 0x%-16x rsi: 0x%-16x rbp: 0x%-16x\n\n", frame->rdi, frame->rsi, frame->rbp);
+    kprintf("rdi: 0x%-16x rsi: 0x%-16x rbp: 0x%-16x rsp: 0x%-16x\n\n", frame->rdi, frame->rsi, frame->rbp, frame->rsp);
 
     uint64_t cr0, cr2, cr3, cr4, cr8;
     __asm__ volatile(
@@ -86,7 +122,7 @@ void panic_handler(const char *message, isr_frame_t *frame) {
     );
 
     kprintf("control registers:\n");
-    kprintf("cr0: 0x%-16x cr2: 0x%-16x cr3: 0x%-16x cr4: 0x%-16x cr8: 0x%-16x\n", cr0, cr2, cr3, cr4, cr8);
+    kprintf("cr0: 0x%-16x cr2: 0x%-16x cr3: 0x%-16x cs:  0x%-16x ss:  0x%-16x\n", cr0, cr2, cr3, frame->cs, frame->ss);
     kprintf("\e[0m");
 
     while (1) {

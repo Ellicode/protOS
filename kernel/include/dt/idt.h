@@ -32,6 +32,7 @@ enum {
 enum {
     IRQ_LAPIC_TIMER             = 32U,
     IRQ_PIT_TIMER               = 33U,
+    IRQ_COM1                    = 37U,
     IRQ_IDT_ENTRY               = 0x80U,
 };
 
@@ -62,6 +63,7 @@ extern void isr_call_19();  // SIMD floating point error
 
 extern void isr_call_32();  // APIC timer
 extern void isr_call_33();  // PIT calibration
+extern void isr_call_37();  // COM1
 
 extern void isr_call_128();  // System call
 

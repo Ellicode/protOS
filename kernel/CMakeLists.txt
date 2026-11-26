@@ -1,13 +1,15 @@
 add_executable(kernel
-    src/bootloader/limine/preboot.c
+    src/boot/cmdline.c
+    src/boot/limine/preboot.c
 
     src/drivers/serial.c
     src/drivers/pit.c
+    src/drivers/tty.c
+    src/drivers/block/block.c
 
     src/ui/console.c
     src/ui/font.c
     src/ui/vfx.c
-    src/ui/fonts/ter-u16n.c
 
     src/std/string.c
 
@@ -31,16 +33,17 @@ add_executable(kernel
 
     src/fs/vfs.c
     src/fs/tarfs.c
+    src/fs/devfs.c
 
     src/sched/thread.c
     src/sched/yield.asm
 
     src/user/proc.c
     src/user/elf.c
-    src/user/syscalls.c
+    src/user/syscall.c
 
     src/user/syscall/exit.c
-    src/user/syscall/debug.c
+    src/user/syscall/fs.c
 
     src/debug/symbols.c
 
@@ -92,9 +95,15 @@ add_custom_command(
     VERBATIM
 )
 
-add_custom_command(
-    TARGET      kernel
-    POST_BUILD
+# Custom targets have no output file, so they run on every build.
+add_custom_target(initrd ALL
+    COMMAND     tar -vcf "${CMAKE_SOURCE_DIR}/.iso/initrd.tar" -C "${CMAKE_SOURCE_DIR}/.initrd" .
+    COMMENT     "Generating initrd"
+    VERBATIM
+)
+add_dependencies(initrd test)
+
+add_custom_target(iso ALL
     COMMAND     ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}"
     COMMAND     xorriso -as mkisofs -R -J
                         -b limine/limine-bios-cd.bin 
@@ -107,13 +116,6 @@ add_custom_command(
     COMMENT     "Generating ISO image"
     VERBATIM
 )
-
-add_custom_command(
-    TARGET      kernel
-    POST_BUILD
-    COMMAND     tar -vcf "${CMAKE_SOURCE_DIR}/.iso/initrd.tar" -C "${CMAKE_SOURCE_DIR}/.initrd" .
-    COMMENT     "Generating initrd"
-    VERBATIM
-)
+add_dependencies(iso kernel initrd)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

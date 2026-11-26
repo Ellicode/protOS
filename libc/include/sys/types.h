@@ -1,7 +1,5 @@
 /**
- * @file        types.h
- * @brief       Type definitions header file
- * 
+ * @file        types.h 
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode
  */
@@ -13,6 +11,7 @@ typedef uint64_t    ino_t;
 typedef int64_t     off_t;
 typedef uint32_t    id_t;
 typedef uint32_t    mode_t;
+typedef int32_t     ssize_t;
 
 typedef id_t        uid_t;
 typedef id_t        gid_t;

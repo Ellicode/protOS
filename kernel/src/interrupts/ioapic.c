@@ -148,4 +148,6 @@ void ioapic_fill() {
         ioapic_write_reg(reg + 1U, high);
         ioapic_write_reg(reg, low);
     }
+    
+    ioapic_set_irq_route(4, IRQ_COM1, 0);
 }

@@ -9,11 +9,10 @@
 #pragma once
 #include <stdint.h>
 
-#define ASCII_OFFSET    32
-#define FONT_WIDTH      8
-#define FONT_HEIGHT     16
+// #include "fonts/ter-u16n.h"
+#include "fonts/xnu-iso.h"
 
-extern const unsigned char g_console_font[][16];
+#define ASCII_OFFSET    32
 
 void draw_char(
     framebuffer_t *fb,

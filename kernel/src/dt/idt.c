@@ -38,17 +38,6 @@ static idt_entry_t idt_generate_descriptor (
     descriptor.isr_high     = ((uint64_t)isr >> 32U) & 0xFFFFFFFFU;
     descriptor.kernel_cs    = GDT_OFFSET_KERNEL_CODE;
     
-    /**
-     * ATTRIBUTES STRUCTURE
-     * ╭───┬──────┬───┬───────────────╮
-     * │ 7 │ 6  5 │ 4 │ 3   2   1   0 │
-     * ├───┼──────┼───┼───────────────┤
-     * │ P │ DPL  │ . │   GATE TYPE   │
-     * ╰───┴──────┴───┴───────────────╯
-     * P:   Present
-     * DPL: Descriptor privilege level (0 = kernel, 3 = usermode)
-     * GT:  Gate type (0b1110 = interrupt, 0b1111 = trap)
-     */
     descriptor.attributes   = attributes;
 
     return descriptor;
@@ -74,7 +63,8 @@ int idt_init() {
 
     idt[32]     = idt_generate_descriptor(isr_call_32, 0b10001110); // APIC timer
     idt[33]     = idt_generate_descriptor(isr_call_33, 0b10001110); // PIT calibration
-    idt[128]    = idt_generate_descriptor(isr_call_128, 0b11101110); // System call
+    idt[37]     = idt_generate_descriptor(isr_call_37, 0b10001110); // COM1
+    idt[0x80]   = idt_generate_descriptor(isr_call_128, 0b11101110); // System call
 
     idtr.base = (uint64_t)idt;
     idtr.limit = sizeof(idt) - 1;
@@ -92,7 +82,7 @@ int interrupts_enabled() {
         "pop %0" : 
         "=r" (rflags)
     );
-    return (rflags >> 9U) & 1U;
+    return (int)((rflags >> 9U) & 1U);
 }
 
 void enable_interrupts() {

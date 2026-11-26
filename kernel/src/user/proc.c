@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
+#include <fcntl.h>
 #include "user/elf.h"
 #include "user/proc.h"
 #include "sched/thread.h"
@@ -22,7 +23,63 @@
 process_t *g_processes;
 pid_t current_pid = 0;
 
-int spawn(char *path) {
+static void stack_push_u64(process_t *proc, uintptr_t *rsp, uint64_t val) {
+    *rsp -= sizeof(uint64_t);
+    void *phys = vmm_virt_to_phys((uint64_t *)(proc->cr3 + g_boot_info.hhdm), (void *)*rsp);
+    void *dst = (phys + g_boot_info.hhdm);
+    *(uint64_t*)dst = val;
+}
+
+static uintptr_t stack_push_str(process_t *proc, uintptr_t *rsp, const char *str) {
+    size_t len = strlen(str) + 1;
+    *rsp -= len;
+    void *phys = vmm_virt_to_phys((uint64_t *)(proc->cr3 + g_boot_info.hhdm), (void *)*rsp);
+    void *dst = (phys + g_boot_info.hhdm);
+    memcpy(dst, str, len);
+    return *rsp;
+}
+
+static uintptr_t stack_setup(process_t *proc, uintptr_t *rsp, char *argv[], char *envp[]) {
+    if (argv == NULL || envp == NULL || proc == NULL || rsp == NULL) { return -1; }
+
+    int argc = 0;
+    int envc = 0;
+
+    while (envp[envc] != NULL) { envc++; }
+    while (argv[argc] != NULL) { argc++; }
+
+    uintptr_t *envp_ptrs = kalloc(sizeof(uintptr_t) * envc);
+    uintptr_t *argv_ptrs = kalloc(sizeof(uintptr_t) * argc);
+
+    for (int i = 0; i < envc; i++) {
+        envp_ptrs[i] = stack_push_str(proc, rsp, envp[i]);
+    }
+
+    for (int j = 0; j < argc; j++) {
+        argv_ptrs[j] = stack_push_str(proc, rsp, argv[j]);
+    }
+
+    *rsp &= ~0xFULL;
+
+    stack_push_u64(proc, rsp, 0);
+    for (int k = envc; k > 0; k--) {
+        stack_push_u64(proc, rsp, envp_ptrs[k - 1]);
+    }
+
+    stack_push_u64(proc, rsp, 0);
+    for (int l = argc; l > 0; l--) {
+        stack_push_u64(proc, rsp, argv_ptrs[l - 1]);
+    }
+
+    stack_push_u64(proc, rsp, (uint64_t)argc);
+
+    kfree(envp_ptrs);
+    kfree(argv_ptrs);
+
+    return *rsp;
+}
+
+int spawn(char *path, char *argv[], char *envp[]) {
     if (path == NULL) { return EINVAL; }
 
     kdebug("Spawning process \"%s\"", path);
@@ -47,27 +104,58 @@ int spawn(char *path) {
     uint64_t entry = elf_load(elf, pml4);
 
     process_t *proc = kalloc(sizeof(process_t));
-    if (proc == NULL) { return ENOMEM; }
+    if (proc == NULL) {
+        kfree(elf);
+        vmm_destroy_pml4(pml4);
+        return ENOMEM;
+    }
 
-    proc->id = ++current_pid;
-    proc->cr3 = (uint64_t)pml4 - g_boot_info.hhdm;
-    proc->path = path;
-    proc->kstack = kalloc(KERNEL_STACK_SIZE);
+    proc->id        = ++current_pid;
+    proc->cr3       = (uint64_t)pml4 - g_boot_info.hhdm;
+    proc->path      = path;
+    proc->cwd       = (g_curr_thread != NULL && g_curr_thread->proc != NULL) ? g_curr_thread->proc->cwd : g_rootfs->root;
+    proc->kstack    = kalloc(KERNEL_STACK_SIZE);
+    proc->fds       = (file_descriptor_t **)kalloc(sizeof(file_descriptor_t *) * PROC_MAX_FDS);
+    proc->next_fd   = 0;
+
+    if (g_curr_thread != NULL && g_curr_thread->proc != NULL) {
+        proc->fds = g_curr_thread->proc->fds;
+        proc->next_fd = g_curr_thread->proc->next_fd;
+    } else {
+        proc_open(proc, "/dev/tty0", O_RDONLY); // stdin
+        proc_open(proc, "/dev/tty0", O_WRONLY); // stdout
+        proc_open(proc, "/dev/tty0", O_WRONLY); // stderr
+    }
 
     LL_APPEND(proc, g_processes);
 
-    g_tss.rsp0 = (uint64_t)proc->kstack + KERNEL_STACK_SIZE;
-
     thread_t *thread = uthread_create(proc, (void *)entry);
+    if (thread == NULL) {
+        kfree(elf);
+        vmm_destroy_pml4(pml4);
+        LL_UNLINK(proc, g_processes);
+        kfree(proc);
+        return ENOMEM;
+    }
     thread->proc = proc;
+    if (stack_setup(proc, &thread->ctx->rsp, argv, envp) < 0) {
+        kfree(elf);
+        vmm_destroy_pml4(pml4);
+        kfree(thread->ctx);
+        kfree(thread);
+        LL_UNLINK(proc, g_processes);
+        kfree(proc);
+        return -1;
+    }
 
     thread_wrapper_t *wrap = kalloc(sizeof(thread_wrapper_t));
     if (wrap == NULL) {
         kfree(elf);
-
+        vmm_destroy_pml4(pml4);
+        kfree(thread->ctx);
+        kfree(thread);
         LL_UNLINK(proc, g_processes);
         kfree(proc);
-
         return ENOMEM;
     }
 
@@ -98,4 +186,19 @@ void proc_stop(process_t *proc) {
         kfree(current);
         current = next;
     }
+}
+
+int proc_open(process_t *proc, const char *path, int oflag) {
+    if (path == NULL) { return EINVAL; }
+
+    file_descriptor_t *fd;
+
+    int ret = kopen(proc->cwd, path, oflag, &fd);
+    if (ret != 0) { return -ret; }
+
+    int fd_id = proc->next_fd;
+    proc->fds[fd_id] = fd;
+    proc->next_fd++;
+
+    return fd_id;
 }

@@ -6,11 +6,13 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <fcntl.h>
 #include <errno.h>
 #include <string.h>
 #include "mem/heap.h"
 #include "fs/vfs.h"
 #include "fs/tarfs.h"
+#include "fs/devfs.h"
 #include "debug/logger.h"
 #include "std/string.h"
 
@@ -61,6 +63,7 @@ static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
         char *next = strtok_r(NULL, "/", &saveptr);
         current = vfs_lookup(current, component);
         if (current == NULL) { break; }
+        if (current->child_sb != NULL) { current = current->child_sb->root; }
 
         component = next;
     }
@@ -69,40 +72,82 @@ static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
     return current;
 }
 
-int kopen(inode_t *parent, const char *path, char *mode, file_descriptor_t **fd) {
-    *fd = kalloc(sizeof(file_descriptor_t));
-    if (*fd == NULL) { return ENOMEM; }
-
+int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t **fd) {
     inode_t *inode = vfs_resolve_path(parent, path);
     if (inode == NULL) { return ENOENT; }
 
-    (*fd)->inode   = inode;
-    (*fd)->off     = 0;
+    *fd = kalloc(sizeof(file_descriptor_t));
+    if (*fd == NULL) { return ENOMEM; }
+
+    (*fd)->flags    = oflag;
+    (*fd)->inode    = inode;
+    (*fd)->off      = 0;
 
     return 0;
 }
 
-size_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
+ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     if (!fd->inode->parent_sb) {
         kwarn("Inode %d does not have a parent superblock", fd->inode->id);
-        return -1;
+        return -1; // TODO: Use actuall error codes
     }
     if (!fd->inode->parent_sb->ops.read) {
         kwarn("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
-        return -1; // EPERM
+        return -1;
+    }
+    if (!(fd->flags & O_RDONLY)) {
+        kwarn("Missing O_RDONLY flag", fd->inode->parent_sb->fs_name);
+        return -1;
     }
 
-    size_t ret = fd->inode->parent_sb->ops.read(fd, buffer, count);
+    ssize_t ret = fd->inode->parent_sb->ops.read(fd, buffer, count);
     fd->off += (off_t)ret;
 
     return ret;
 }
 
+
+ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
+    if (!fd->inode->parent_sb) {
+        kwarn("Inode %d does not have a parent superblock", fd->inode->id);
+        return -1;
+    }
+    if (!fd->inode->parent_sb->ops.write) {
+        kwarn("Filesystem \"%s\" does not support WRITE", fd->inode->parent_sb->fs_name);
+        return -1;
+    }
+    if (!(fd->flags & O_WRONLY)) {
+        kwarn("Missing O_WRONLY flag", fd->inode->parent_sb->fs_name);
+        return -1;
+    }
+
+    ssize_t ret = fd->inode->parent_sb->ops.write(fd, buffer, count);
+    fd->off += (off_t)ret;
+
+    return ret;
+}
+
+void vfs_mount(superblock_t *sb, const char *path) {
+    if (sb == NULL || path == NULL) { return; }
+    if (strcmp(path, "/") != 0) {
+        inode_t *mp = vfs_resolve_path(g_rootfs->root, path);
+        if (mp == NULL) { 
+            kerror("Could not mount FS: %s", strerror(ENOENT));
+            return;
+        }
+        mp->child_sb = sb;
+    } else {
+        g_rootfs = sb;
+    }
+    ksuccess("Mounted \"%s\" filesystem at \"%s\".", sb->fs_name, path);
+}
+
 int vfs_init() {
-    g_rootfs = tarfs_init();
-    if (g_rootfs == NULL) { return 1; }
-    
-    ksuccess("Mounted \"%s\" filesystem at \"%s\".", g_rootfs->fs_name, "/");
+    superblock_t *tarfs = tarfs_init();
+    vfs_mount(tarfs, "/");
+
+    superblock_t *devfs = devfs_init();
+    vfs_mount(devfs, "/dev/");
 
     return 0;
 }

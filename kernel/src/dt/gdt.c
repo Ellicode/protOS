@@ -28,36 +28,7 @@ static gdt_entry_t gdt_generate_descriptor (
     descriptor.limit_low    = limit & 0xFFFFU;
     descriptor.limit_high   = (limit >> 16U) & 0x0FU;
 
-    /**
-     * ACCESS BYTE STRUCTURE
-     * ╭───┬───────┬───┬───┬────┬────┬───╮
-     * │ 7 │ 6   5 │ 4 │ 3 │ 2  │ 1  │ 0 │
-     * ├───┼───────┼───┼───┼────┼────┼───┤
-     * │ P │  DPL  │ S │ E │ DC │ RW │ A │
-     * ╰───┴───────┴───┴───┴────┴────┴───╯
-     * P:   Present
-     * DPL: Descriptor privilege level (0 = kernel, 3 = usermode)
-     * S:   Descriptor type (0 = system, 1 = code/data segment)
-     * E:   Executable
-     * DC:  Direction/Confirming bit
-     * RW:  Readable/Writable
-     *          - Code segments: (1 = readable)
-     *          - Data segments: (1 = writable)
-     * A:   Accessed
-     */
     descriptor.access_byte  = access_byte;
-
-    /**
-     * FLAGS STRUCTURE
-     * ╭───┬────┬───┬───╮
-     * │ 3 │ 2  │ 1 │ 0 │
-     * ├───┼────┼───┼───┤
-     * │ G │ DB │ L │ . │
-     * ╰───┴────┴───┴───╯
-     * G:   Granularity (0 = byte, 1 = page)
-     * DB:  Size
-     * L:   Long mode
-     */
     descriptor.flags        = flags;
 
     return descriptor;

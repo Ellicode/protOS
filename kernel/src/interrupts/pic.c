@@ -24,5 +24,5 @@ void pic_disable() {
 }
 
 void pic_init() {
-    kdebug("TODO: Add legacy PIC support");
+    // TODO: Add legacy PIC support
 }

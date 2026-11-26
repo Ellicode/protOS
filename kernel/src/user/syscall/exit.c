@@ -1,6 +1,6 @@
 /**
  * @file        exit.c
- * @brief       `exit` syscall
+ * @brief       The `exit` syscall
  * 
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode

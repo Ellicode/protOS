@@ -15,15 +15,12 @@
 #define EM_X86_64       0x3E
 #define PT_LOAD         1
 
-// TODO: Move to process.h
-#define USER_LOAD_BASE (void *)0x400000
-
 #define ET_EXEC         2
 #define ET_DYN          3
 
-#define PF_X            0x1  // Executable segment
-#define PF_W            0x2  // Writable segment
-#define PF_R            0x4  // Readable segment
+#define PF_X            (1U << 0U)  // Executable segment
+#define PF_W            (1U << 1U)  // Writable segment
+#define PF_R            (1U << 2U)  // Readable segment
 
 typedef struct elf_header_t {
     char     e_ident[16];   // magic + class + data + version + OS/ABI

@@ -7,8 +7,9 @@
  */
 
 #pragma once
+#include <sys/types.h>
+#include "fs/vfs.h"
 #include "sched/thread.h"
-#include "types.h"
 
 #define USER_STACK_BASE         0x0000100000000000ULL
 #define USER_STACK_SIZE         0x100000ULL
@@ -20,28 +21,43 @@
 #define USER_HEAP_MAX_SIZE      0x00000FFFFFFFFFFFULL
 
 #define USER_SPACE_MAX          0x0000800000000000ULL
+#define USER_LOAD_BASE          0x400000
+
+#define PROC_MAX_FDS            256
+
+#define STACK_PUSH(rsp, type, val) {    \
+    *(rsp) -= sizeof(type);             \
+    *(type *)(*(rsp)) = val;            \
+}
 
 typedef struct thread_wrapper_t {
-    thread_t *thread;
+    thread_t                *thread;
 
     struct thread_wrapper_t *next;
     struct thread_wrapper_t *prev;
 } thread_wrapper_t;
 
 struct process_t {
-    pid_t id;
-    char *path;
+    pid_t               id;
+    char                *path;
     
-    void *kstack;
-    uint64_t cr3;
+    uid_t               uid;
+    gid_t               gid;
 
-    thread_wrapper_t *threads;
-    int thread_count;
+    void                *kstack;
+    uint64_t            cr3;
+    inode_t             *cwd;
+    file_descriptor_t   **fds;
+    int                 next_fd;
 
-    struct process_t *next;
-    struct process_t *prev;
+    thread_wrapper_t    *threads;
+    int                 thread_count;
+
+    struct process_t    *next;
+    struct process_t    *prev;
 };
 
-int spawn(char *path);
+int spawn(char *path, char *argv[], char *envp[]);
 void proc_destroy(process_t *proc);
 void proc_stop(process_t *proc);
+int proc_open(process_t *proc, const char *path, int oflag);

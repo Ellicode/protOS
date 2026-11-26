@@ -42,7 +42,7 @@ int sched_init() {
 }
 
 void thread_destroy(thread_t *thread) {
-    LL_UNLINK(g_threads, thread);
+    LL_UNLINK(thread, g_threads);
     if (thread->proc != NULL) {
         process_t *proc = thread->proc;
         proc->thread_count--;
@@ -57,7 +57,7 @@ void thread_destroy(thread_t *thread) {
 
     thread_count--;
     if (thread_count == 1) {
-        kwarn("No user threads remaining. ProtOS will now halt.");
+        kdebug("No user threads remaining. ProtOS will now halt.");
     }
 }
 

@@ -10,6 +10,9 @@
 // Syscall IDs of the protOS ABI
 enum {
     SYS_EXIT,
+    SYS_OPEN,
+    SYS_READ,
+    SYS_WRITE,
 
     SYSCALL_COUNT,
 };

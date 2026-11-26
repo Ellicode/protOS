@@ -6,6 +6,7 @@
  * @copyright   Copyright (c) 2026 Ellicode
  */
 
+#include <stdio.h>
 #include <stddef.h>
 #include "boot.h"
 #include "ui/font.h"
@@ -176,7 +177,7 @@ void set_cursor(uint32_t x, uint32_t y) {
     if (cursor_visibility == 1) { render_cursor(); }
 }
 
-void print(char *str) {
+void print(const char *str) {
     size_t len = strlen(str);
     size_t i = 0;
     while (i < len) {
@@ -310,5 +311,9 @@ int fbcon_init() {
     }
 
     is_fbcon_init = 1;
+
+    kdebug("\e[40m   \e[41m   \e[42m   \e[43m   \e[44m   \e[45m   \e[46m   \e[47m   \e[0m");
+    kdebug("\e[100m   \e[101m   \e[102m   \e[103m   \e[104m   \e[105m   \e[106m   \e[107m   \e[0m");
+
     return 0;
 }

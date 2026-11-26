@@ -7,8 +7,8 @@
  */
 
 #pragma once
+#include <sys/types.h>
 #include "fs/vfs.h"
-#include "types.h"
 
 enum {
     USTAR_NORMAL_ALT    = 0,
@@ -43,8 +43,10 @@ typedef struct __attribute__((packed)) {
 
 typedef struct tarfs_node_t {
     char                name[100];
+
     void                *addr;
     inode_t             inode;
+    
     struct tarfs_node_t *parent;
     struct tarfs_node_t *child;
     struct tarfs_node_t *next;

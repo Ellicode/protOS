@@ -17,6 +17,7 @@ char is_symbols_init = 0;
 
 char *symbols_get(uint64_t addr, int *off) {
     if (off) { *off = 0; }
+    if (addr == 0) { return "(null)"; }
 
     if (!is_symbols_init) {
         return "???";
@@ -58,13 +59,13 @@ char *symbols_get(uint64_t addr, int *off) {
 }
 
 int symbols_init() {
-    if (g_boot_info.kernel_file_addr == NULL || g_boot_info.kernel_file_size == 0) {
+    if (g_boot_info.kernel.file_addr == NULL || g_boot_info.kernel.file_size == 0) {
         kerror("Kernel file unsupported by bootloader");
         return 1;
     }
 
     elf_t elf = (elf_t) { 0 };
-    int res = elf_read(g_boot_info.kernel_file_addr, g_boot_info.kernel_file_size, &elf);
+    int res = elf_read(g_boot_info.kernel.file_addr, g_boot_info.kernel.file_size, &elf);
     if (res != 0) { return res; }
 
     for (int i = 0; i < elf.header->e_shnum; i++) {
@@ -72,12 +73,12 @@ int symbols_init() {
 
         // SYMTAB
         if (shdr.sh_type == 0x2 && symtab == NULL) { 
-            symtab = (elf_st_entry_t *)(g_boot_info.kernel_file_addr + shdr.sh_offset); 
+            symtab = (elf_st_entry_t *)(g_boot_info.kernel.file_addr + shdr.sh_offset); 
             symtab_entries = shdr.sh_size / sizeof(elf_st_entry_t);
         }
 
         // STRTAB
-        if (shdr.sh_type == 0x3 && strtab == NULL) { strtab = (char *)(g_boot_info.kernel_file_addr + shdr.sh_offset); }
+        if (shdr.sh_type == 0x3 && strtab == NULL) { strtab = (char *)(g_boot_info.kernel.file_addr + shdr.sh_offset); }
     }
 
     is_symbols_init = 1;

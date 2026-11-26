@@ -1,5 +1,5 @@
 /**
- * @file        syscalls.c
+ * @file        syscall.c
  * @brief       System calls source file
  * 
  * @author      Elliot Laborieux
@@ -10,18 +10,18 @@
 #include <stddef.h>
 #include <sys/syscall.h>
 #include "user/proc.h"
-#include "user/syscalls.h"
+#include "user/syscall.h"
 #include "debug/logger.h"
 
 void *syscall_callbacks[] = {
     [SYS_EXIT]      = sys_exit,
-
-    // TODO: Remove debug syscalls
-    [DBG_LOG]   = sys_dbg_log,
+    [SYS_OPEN]      = sys_open,
+    [SYS_READ]      = sys_read,
+    [SYS_WRITE]     = sys_write,
 };
 
 int64_t syscall_handler(uint64_t num, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6) {
-    if (num >= SYSCALL_COUNT && num < DBG_START) {
+    if (num >= SYSCALL_COUNT) {
         return ENOSYS;
     }
 

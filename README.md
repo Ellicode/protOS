@@ -52,6 +52,10 @@ Kernel-specific operations: k*      (e.g: kalloc, kmain)
 Structs & Typedefs:         *_t     (e.g: framebuffer_t)
 ```
 
+## License
+
+This project is under the GNU General Public License, version 2. Please take a look at [LICENSE](LICENSE) for more info.
+
 ---
 
 Made with love by Boki :3
