@@ -10,35 +10,37 @@
 #include "boot.h"
 #include "ui/console.h"
 #include "debug/logger.h"
+#include "debug/symbols.h"
 #include "dt/gdt.h"
 #include "dt/idt.h"
 #include "drivers/serial.h"
+#include "drivers/block.h"
+#include "drivers/tty.h"
 #include "cpu/sse.h"
 #include "user/proc.h"
 #include "mem/freelist.h"
 #include "mem/vmm.h"
-#include "drivers/tty.h"
 #include "mem/heap.h"
 #include "interrupts/apic.h"
 #include "utils/msr.h"
 #include "fs/vfs.h"
 #include "sched/thread.h"
-#include "debug/symbols.h"
 #include "boot/cmdline.h"
 
 boot_info_t g_boot_info = (boot_info_t) { .is_defined = 0 };
 
 void kboot() {
+    serial_init();
     limine_preboot();
 
     // Check if we actually defined our pre-boot structure with a known booting convention.
     if (g_boot_info.is_defined == 0) { 
+        kerror("No boot structure detected!");
         return;
     }
 
     disable_interrupts();
 
-    serial_init();
     cmdline_init();
 
     kinfo("Boot protocol: \"%s\"", g_boot_info.protocol);
@@ -51,13 +53,14 @@ void kboot() {
     INIT(vmm_init, "VMM");
     INIT(heap_init, "Heap");
     INIT(fbcon_init, "Framebuffer console");
+    INIT(block_init, "Block storage");
     INIT(vfs_init, "VFS");
     INIT(tty_init, "TTY");
     INIT(sched_init, "Scheduler");
     INIT(apic_init, "APIC");
 
     kinfo("Welcome to \e[36mProtOS\e[37m! Enjoy your stay :3");
-    
+
     enable_interrupts();
     // char *argv[] = { "meow", "mrrp", "maow", "mraow", "nyaa" };
     // char *envp[] = { "awawa" };

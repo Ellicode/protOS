@@ -1,6 +1,19 @@
+<center>
+
 # protOS
 
+[`DOCUMENTATION`](docs/INDEX.md)
+&bull;
+[`CONTRIBUTING`](CONTRIBUTING.md)
+&bull;
+[`TODO`](TODO.md)
+
+</center>
+
 ProtOS is an x86-64 unix-like and POSIX compliant operating system made by Boki (also known as Ellicode) for educational and learning purposes.
+
+> [!CAUTION]
+> **protOS is experimental software and is not intended for production use**. It may contain bugs, security vulnerabilities, and data-loss issues. Do not use protOS to store sensitive, personal, or confidential information. Use it at your own risk.
 
 ## History and previous versions
 
@@ -8,7 +21,7 @@ It all started when I wanted to learn C and had the not-so-brilliant idea to mak
 
 ## Building
 
-First, install the required limine dependencies using the builtin scaffolding script
+First, install the required Limine dependencies using the built-in scaffolding script
 
 ```sh
 ./scripts/scaffold.sh
@@ -30,32 +43,34 @@ To run the kernel in QEMU, execute the command below:
 ./scripts/run.sh
 ```
 
-## Coding guidelines
-
-### AI-Generated content
-
-Usage of generative artificial intelligence is strictly prohibited within the project. The goal of this OS is to learn computer fundamentals, and AI hinders this objective.
-
-### Text case & Prefixes
-
-Here are the different writing conventions used throughout the project (heavily inspired by GNU C):
-
-```
-Macros:                     SCREAMING_SNAKE_CASE
-Functions:                  snake_case (should be 16 characters or less for readability)
-Structs & Typedefs:         snake_case
-Enums:                      snake_case
-
-Globals:                    g_*     (e.g: g_lim_hhdm_offset)
-File operations:            f*      (e.g: fprintf, fread)
-Kernel-specific operations: k*      (e.g: kalloc, kmain)
-Structs & Typedefs:         *_t     (e.g: framebuffer_t)
-```
-
 ## License
 
 This project is under the GNU General Public License, version 2. Please take a look at [LICENSE](LICENSE) for more info.
 
 ---
 
-Made with love by Boki :3
+<center>
+
+```
+
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⠞⢸⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡰⠋⠀⢸⠀⠀⠀⠀⠀⠀⢀⡄⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡠⠊⠀⢠⡇⢸⠀⠀⢀⣠⢴⢊⢳⠁⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⡠⠊⠀⠀⠠⢣⠃⢸⡔⡎⡅⠀⠀⢸⠃⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⢀⠎⠀⠀⠀⢠⢃⠎⢠⢇⡇⢃⢱⢰⢰⠃⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⡰⡄⡎⠀⠀⠀⠀⣨⠟⠉⠉⣉⣾⣾⠘⡼⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⡇⠘⠁⠀⠀⠀⡜⠁⠀⢀⠞⢡⠚⡜⢍⠀⠀⠀⠀⣀⠀⠀⠀⠀⠀⠀
+⠀⠀⢀⡠⠄⣤⠤⠄⠀⢸⢁⣀⢀⠎⠀⣨⣍⡁⠈⠢⡀⠀⠀⢿⣀⢠⡀⣤⢀⢤
+⠀⠀⠀⢑⡢⡤⢗⠏⡡⠋⠁⠀⢹⠀⢾⣿⣿⣷⡄⠀⠈⠢⣀⠈⠚⠙⠃⠑⢸⠁
+⠀⡠⠔⠱⣎⠀⠈⢆⡇⠀⠀⠀⠀⡇⠳⢆⠉⠉⠁⠀⠦⠄⡰⠁⠀⠀⠀⠀⠀⠀
+⠈⠑⣢⠀⠈⠓⠄⣈⣙⠢⠄⠤⠚⠤⢀⣈⠀⠉⠳⠤⢄⠜⠁⠀⠀⠀⠀⠀⠀⠀
+⠀⠻⢄⡀⠀⠀⠀⠀⠸⡠⠐⠊⠉⠉⠀⠰⣉⣉⡍⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⢨⠝⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠤⢜⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠓⢲⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣉⣆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠛⠁⠉⠒⠢⢄⣀⠀⠀⠀⠀⠀⠀⠱⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠒⠠⢄⡀⢳⠒⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠒⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+```
+
+</center>

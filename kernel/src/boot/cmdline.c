@@ -31,7 +31,48 @@ static cmdline_chunk *cmdline_has(const char *key) {
     return NULL;
 }
 
-size_t cmdline_get(const char *key, char **out) {
+static size_t cmdline_parse(const char *src, size_t len, char *out, size_t out_size) {
+    if (src == NULL || out == NULL) { return -1; }
+
+    size_t i = 0;
+    size_t j = 0;
+
+    while (i < len) {
+        char c = src[i++];
+
+        if (c == '\\') {
+            if (i >= len) {
+                return -1;
+            }
+
+            switch (src[i++]) {
+                case '\\': c = '\\'; break;
+                case '\'': c = '\''; break;
+                case '"':  c = '"';  break;
+                case 'n':  c = '\n'; break;
+                case 'r':  c = '\r'; break;
+                case 't':  c = '\t'; break;
+
+                default:
+                    c = ' ';
+                    break;
+            }
+        }
+
+        if (j + 1 >= out_size) {
+            return -1;
+        }
+
+        out[j++] = c;
+    }
+
+    out[j] = '\0';
+    return j;
+}
+
+size_t cmdline_get(const char *key, char *out, size_t out_size) {
+    if (out == NULL) { return -1; }
+
     cmdline_chunk *chunk = cmdline_has(key);
     if (chunk == NULL) {
         kdebug("Command line argument \"%s\" not found", key);
@@ -39,16 +80,15 @@ size_t cmdline_get(const char *key, char **out) {
     }
 
     size_t key_len = strlen(key);
-    char *start = chunk->start + key_len + 1;
+    const char *start = chunk->start + key_len + 1;
     size_t len = chunk->length - (key_len + 1);
 
     if (*start == '\'' || *start == '"') {
         start++;
         len -= 2;
     }
-    *out = start;
 
-    return len;
+    return cmdline_parse(start, len, out, out_size);
 }
 
 char cmdline_get_bool(const char *key) {
@@ -56,21 +96,33 @@ char cmdline_get_bool(const char *key) {
     if (chunk == NULL) { return 0; }
 
     size_t key_len = strlen(key);
-    char *start = chunk->start + key_len + 1;
+    const char *start = chunk->start + key_len + 1;
 
     if (*start == '0') { return 0; }
+    if (*start == '1') { return 1; }
+    if (strncmp(start, "true", 4) == 0) { return 1; }
+    if (strncmp(start, "false", 4) == 0) { return 0; }
 
     return 1;
 }
 
 int cmdline_get_int(const char *key) {
     char *val;
-    size_t len = cmdline_get(key, &val);
+    size_t len = cmdline_get(key, val, 255);
+    if (len > 255) { return 0; }
 
     char buf[255];
     strncpy(buf, val, len);
 
-    return atoi(buf);
+    char *endptr;
+    long out = strtol(buf, &endptr, 10);
+
+    if (endptr == buf) {
+        kdebug("Argument \"%s\" is not a valid digit: \"%.*s\".", key, len, val);
+        return 0;
+    }
+
+    return (int)out;
 }
 
 static void cmdline_push(const char *start, size_t len) {
@@ -133,14 +185,4 @@ void cmdline_init() {
     if (start != NULL) {
         cmdline_push(start, trimmed_len);
     }
-
-    for (size_t i = 0; i < cmdline_args_len; i++) {
-        kdebug("'%.*s'", cmdline_args[i].length, cmdline_args[i].start);
-    }
-
-    char *val;
-    size_t test_len = cmdline_get("a", &val);
-    kdebug("a=\e[93m%.*s\e[m", test_len, val);
-    kdebug("b=\e[93m%d\e[m", cmdline_get_bool("b"));
-    kdebug("c=\e[93m%d\e[m", cmdline_get_int("c"));
 }

@@ -25,6 +25,7 @@ echo -e "[${QEMU}qemu${RST}]: Launching qemu..."
 case $1 in
     iso )   qemu-system-x86_64 \
                 -m $ALLOCATED_MEMORY \
+                -drive if=ide,format=raw,file=hda.qcow2 \
                 -cdrom build/protOS.iso \
                 -boot d \
                 -vga std \
@@ -35,6 +36,7 @@ case $1 in
                 -m $ALLOCATED_MEMORY \
                 -drive if=pflash,format=raw,readonly=on,file=$LOCAL_OVMF_CODE_PATH \
                 -drive if=ide,format=raw,file=fat:rw:.iso \
+                -drive if=ide,format=raw,file=hda.qcow2 \
                 -vga std \
                 -enable-kvm \
                 -cpu host \

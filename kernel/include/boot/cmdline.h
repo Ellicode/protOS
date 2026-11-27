@@ -18,7 +18,7 @@ typedef struct cmdline_chunk {
     size_t      length;
 } cmdline_chunk;
 
-size_t cmdline_get(const char *key, char **out);
+size_t cmdline_get(const char *key, char *out, size_t out_size);
 char cmdline_get_bool(const char *key);
 int cmdline_get_int(const char *key);
 

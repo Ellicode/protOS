@@ -11,3 +11,5 @@
 .initrd/bin/
 
 build/
+
+hda.qcow2

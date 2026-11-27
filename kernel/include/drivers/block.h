@@ -7,3 +7,5 @@
 */
 
 #pragma once
+
+int block_init();
