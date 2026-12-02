@@ -22,7 +22,6 @@
 #include "mem/vmm.h"
 #include "mem/heap.h"
 #include "interrupts/apic.h"
-#include "utils/msr.h"
 #include "fs/vfs.h"
 #include "sched/thread.h"
 #include "boot/cmdline.h"
@@ -53,18 +52,20 @@ void kboot() {
     INIT(vmm_init, "VMM");
     INIT(heap_init, "Heap");
     INIT(fbcon_init, "Framebuffer console");
+    INIT(apic_init, "APIC");
+    INIT(sched_init, "Scheduler");
     INIT(block_init, "Block storage");
     INIT(vfs_init, "VFS");
     INIT(tty_init, "TTY");
-    INIT(sched_init, "Scheduler");
-    INIT(apic_init, "APIC");
+    
+    kinfo("Welcome to \e[1;96mProtOS\e[0m! Enjoy your stay :3");
 
-    kinfo("Welcome to \e[36mProtOS\e[37m! Enjoy your stay :3");
+    kdebug("Current thread: %x", g_curr_thread->ctx);
 
     enable_interrupts();
-    // char *argv[] = { "meow", "mrrp", "maow", "mraow", "nyaa" };
-    // char *envp[] = { "awawa" };
-    // spawn("/bin/test", argv, envp);
+    char *argv[] = { "meow", "mrrp", "maow", "mraow", "nyaa" };
+    char *envp[] = { "awawa" };
+    spawn("/bin/test", argv, envp);
 
     while (1) {
         __asm__("hlt");

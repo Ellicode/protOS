@@ -107,17 +107,14 @@ char cmdline_get_bool(const char *key) {
 }
 
 int cmdline_get_int(const char *key) {
-    char *val;
+    char val[255];
     size_t len = cmdline_get(key, val, 255);
     if (len > 255) { return 0; }
 
-    char buf[255];
-    strncpy(buf, val, len);
-
     char *endptr;
-    long out = strtol(buf, &endptr, 10);
+    long out = strtol(val, &endptr, 10);
 
-    if (endptr == buf) {
+    if (endptr == val) {
         kdebug("Argument \"%s\" is not a valid digit: \"%.*s\".", key, len, val);
         return 0;
     }

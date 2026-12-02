@@ -150,4 +150,6 @@ void ioapic_fill() {
     }
     
     ioapic_set_irq_route(4, IRQ_COM1, 0);
+    ioapic_set_irq_route(14, IRQ_ATA_PRIMARY, 0);
+    ioapic_set_irq_route(15, IRQ_ATA_SECONDARY, 0);
 }

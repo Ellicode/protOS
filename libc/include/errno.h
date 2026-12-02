@@ -15,6 +15,8 @@ enum {
     EINVAL,
     ENOSYS,
     ERANGE,
+    ETIMEDOUT,
+    EIO,
 
     ERR_NUM,
 };

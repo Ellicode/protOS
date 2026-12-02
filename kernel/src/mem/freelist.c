@@ -2,8 +2,8 @@
  * @file        freelist.c
  * @brief       Freelist Physical Memory Manager source file
  * 
- * @author      Elliot Laborieux
- * @copyright   Copyright (c) 2026 Ellicode
+ * @author      Elliot Laborieux, Evalyn Goemer
+ * @copyright   Copyright (c) 2026 Ellicode, Copyright (c) 2026 Evalyn Goemer
 */
 
 /*
@@ -44,7 +44,7 @@
 #include "utils/align.h"
 #include "utils/ticketlock.h"
 
-ticketlock_t freelist_pmm_lock = {0};
+ticketlock_t freelist_pmm_lock = { 0 };
 freelist_pmm_node_t* freelist_pmm_head = NULL;
 uint64_t freelist_pmm_fill_entry = 0;
 uint64_t freelist_pmm_fill_offset = 0;
@@ -99,7 +99,7 @@ void fpmm_fill(uint64_t pages) {
     }
 }
 
-void* fpmm_allocate_page() {
+void *fpmm_allocate_page() {
     int lock1r = ticketlock_lock(&freelist_pmm_lock);
 
     if (freelist_pmm_head == NULL) {
@@ -141,6 +141,8 @@ int fpmm_init() {
 
     g_pmm.size = fpmm_size;
     g_pmm.used = fpmm_used;
+
+    ticketlock_init(&freelist_pmm_lock);
 
     kdebug("Testing freelist PMM functionality...");
 

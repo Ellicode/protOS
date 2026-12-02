@@ -255,6 +255,8 @@ int heap_init() {
         return 1;
     }
 
+    ticketlock_init(&heap_lock);
+
     vmm_map_range(
         g_kern_pml4,
         (void *)(uintptr_t)K_HEAP_VIRTUAL_START,

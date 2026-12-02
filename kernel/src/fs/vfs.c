@@ -89,7 +89,7 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     if (!fd->inode->parent_sb) {
         kwarn("Inode %d does not have a parent superblock", fd->inode->id);
-        return -1; // TODO: Use actuall error codes
+        return -1; // TODO: Use actual error codes
     }
     if (!fd->inode->parent_sb->ops.read) {
         kwarn("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);

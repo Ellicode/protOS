@@ -54,7 +54,7 @@ char serial_read() {
 
 void serial_irq_handler() {
     char c = serial_read();
-    if (c == 0x7F)  { 
+    if (c == 0x7F) {
         serial_write('\b');
         print_char('\b');
         serial_write(' ');
@@ -64,7 +64,7 @@ void serial_irq_handler() {
         // TODO: WTF IS THAT
         return;
     }
-    if (c == 0xD)   { c = '\n'; }
+    if (c == 0xD) { c = '\n'; }
     serial_write(c);
     print_char(c);
     // TODO: Replace with actual TTY logic

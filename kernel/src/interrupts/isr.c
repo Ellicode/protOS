@@ -11,6 +11,7 @@
 #include "interrupts/lapic.h"
 #include "drivers/pit.h"
 #include "drivers/serial.h"
+#include "drivers/block/ata/ata.h"
 #include "debug/logger.h"
 #include "user/syscall.h"
 #include "sched/thread.h"
@@ -35,6 +36,14 @@ isr_frame_t *isr_handler(isr_frame_t *frame) {
 
         case IRQ_IDT_ENTRY:
             frame->rax = syscall_handler(frame->rax, frame->rdi, frame->rsi, frame->rdx, frame->rcx, frame->r8, frame->r9);
+            break;
+
+        case IRQ_ATA_PRIMARY:
+            ata_handle_irq(ATA_CHANNEL_PRIMARY);
+            break;
+
+        case IRQ_ATA_SECONDARY:
+            ata_handle_irq(ATA_CHANNEL_SECONDARY);
             break;
 
         default:

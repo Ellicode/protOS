@@ -17,6 +17,8 @@ static char *errmsgs[] = {
     [EINVAL]    = "Invalid argument",
     [ENOSYS]    = "Function not supported",
     [ERANGE]    = "Result too large",
+    [ETIMEDOUT] = "Connection timed out.",
+    [EIO]       = "I/O error.",
 };
 
 int strerror_r(int errnum, char *strerrbuf, size_t buflen) {

@@ -94,5 +94,7 @@ ISR_NOERR   31
 ISR_NOERR   32 ; APIC timer
 ISR_NOERR   33 ; PIT calibration
 ISR_NOERR   37 ; COM1
+ISR_NOERR   47 ; ATA Primary disk
+ISR_NOERR   48 ; ATA Secondary disk
 
 ISR_NOERR   128 ; System call

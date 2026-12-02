@@ -95,9 +95,7 @@ void panic_handler(const char *message, isr_frame_t *frame) {
         }
 
         snprintf(extra, 255, " (user=%d, write=%d, present=%d)", 
-            !!(frame->error_code & (1ULL << 2U)),
-            !!(frame->error_code & (1ULL << 1U)),
-            !!(frame->error_code & (1ULL << 0U))
+            write, user, present
         );
     }
 

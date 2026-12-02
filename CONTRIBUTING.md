@@ -6,13 +6,30 @@ Thank you for contributing in this project! You may help by doing the following:
 - Suggesting enhancements
 - Creating pull requests and branches for new features, while respecting the project's [coding guidelines](#coding-guidelines) above.
 
-## Coding guidelines
+## 1. Prerequisites
 
-### AI-Generated content
+Here are the tools that MUST be installed to work on protOS:
+
+- GCC, NASM and GNU binutils
+- CMake
+- xorriso
+
+Here are the tools that SHOULD be installed:
+
+- Git
+- GDB
+- QEMU
+- OVMF
+- gptfdisk
+- mtools
+
+## 1. Coding guidelines
+
+### 1.1 AI-Generated content
 
 Usage of generative artificial intelligence is strictly prohibited within the project. The goal of this OS is to learn computer fundamentals, and AI hinders this objective.
 
-### Text case & Prefixes
+### 1.2 Text case & Prefixes
 
 Here are the different writing conventions used throughout the project (heavily inspired by GNU C):
 
@@ -28,7 +45,7 @@ Kernel-specific operations: k*      (e.g: kalloc, kmain)
 Structs & Typedefs:         *_t     (e.g: framebuffer_t)
 ```
 
-### Naming
+### 1.3 Naming
 
 Here are some guidelines for naming symbols troughout the project.
 

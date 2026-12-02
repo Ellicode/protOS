@@ -39,6 +39,6 @@ extern void sched_yield();
 
 int sched_init();
 isr_frame_t *sched_tick(isr_frame_t *ctx);
-thread_t *kthread_create(void (*rip)());
+thread_t *kthread_create(void (*rip)(uint64_t), uint64_t arg);
 thread_t *uthread_create(process_t *proc, void (*rip)());
 void thread_stop(thread_t *thread);

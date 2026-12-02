@@ -138,7 +138,7 @@ int spawn(char *path, char *argv[], char *envp[]) {
         return ENOMEM;
     }
     thread->proc = proc;
-    if (stack_setup(proc, &thread->ctx->rsp, argv, envp) < 0) {
+    if (stack_setup(proc, &thread->ctx->rsp, argv, envp) == (uintptr_t)NULL) {
         kfree(elf);
         vmm_destroy_pml4(pml4);
         kfree(thread->ctx);
@@ -148,8 +148,8 @@ int spawn(char *path, char *argv[], char *envp[]) {
         return -1;
     }
 
-    thread_wrapper_t *wrap = kalloc(sizeof(thread_wrapper_t));
-    if (wrap == NULL) {
+    thread_wrapper_t *wrapper = kalloc(sizeof(thread_wrapper_t));
+    if (wrapper == NULL) {
         kfree(elf);
         vmm_destroy_pml4(pml4);
         kfree(thread->ctx);
@@ -159,8 +159,8 @@ int spawn(char *path, char *argv[], char *envp[]) {
         return ENOMEM;
     }
 
-    wrap->thread = thread;
-    LL_APPEND(wrap, proc->threads);
+    wrapper->thread = thread;
+    LL_APPEND(wrapper, proc->threads);
 
     return 0;
 }

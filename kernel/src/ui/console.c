@@ -18,6 +18,17 @@
 #include "mem/heap.h"
 #include "debug/logger.h"
 
+const uint32_t color_palette_dim[] = {
+    0x00000000,
+    0x88000000,
+    0x00CC0000,
+    0x88880000,
+    0x00008800,
+    0x88008800,
+    0x00888800,
+    0x88888800,
+};
+
 const uint32_t color_palette[] = {
     0x00000000,
     0xCC000000,
@@ -44,9 +55,10 @@ uint64_t cursor_row     = 0;
 uint64_t cursor_col     = 0;
 uint32_t current_fg     = color_palette[7];
 uint32_t current_bg     = color_palette[0];
-char cursor_visibility  = 1;
+char cursor_visibility  = 0;
 char bright             = 0;
 char is_fbcon_init      = 0;
+unsigned char flags     = 0;
 framebuffer_t *console_backbuffer = NULL;
 
 void scroll_y(int cols) {
@@ -127,8 +139,8 @@ void print_char(char c) {
             }
             break;
         default:
-            draw_char(&g_boot_info.framebuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg);
-            draw_char(console_backbuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg);
+            draw_char(&g_boot_info.framebuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg, flags);
+            draw_char(console_backbuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg, flags);
             cursor_col++;
             if (cursor_col >= max_cols) {
                 cursor_col = 0;
@@ -184,7 +196,7 @@ void print(const char *str) {
         serial_write(str[i]);
         if (is_fbcon_init) { 
             if (str[i] == '\e' && str[i + 1] == '[') {
-                volatile int args[4] = { 0 };
+                volatile int args[16] = { 0 };
                 int arg_len = 0;
                 i += 2; // Skip \e and [
                 serial_write('\e');
@@ -199,10 +211,18 @@ void print(const char *str) {
                         for (int j = 0; j <= arg_len; j++) {
                             int arg = args[j];
                             if (arg == 0) { // Reset escape code
-                                bright = 0;
+                                flags = 0;
                                 set_color(color_palette[7], color_palette[0]);
                             } else if (arg == 1) {
-                                bright = 1;
+                                flags |= FONT_BOLD;
+                            } else if (arg == 2) {
+                                flags |= FONT_DIM;
+                            } else if (arg == 3) {
+                                flags |= FONT_ITALIC;
+                            } else if (arg == 4) {
+                                flags |= FONT_UNDERLINE;
+                            } else if (arg == 7) {
+                                flags |= FONT_INVERSE;
                             } else if (arg >= 90 && arg <= 97) {
                                 current_fg = color_palette_bright[arg - 90];
                             } else if (arg >= 100 && arg <= 107) {
@@ -211,6 +231,16 @@ void print(const char *str) {
                                 current_fg = color_palette[arg - 30];
                             } else if (arg >= 40 && arg <= 47) {
                                 current_bg = color_palette[arg - 40];
+                            } else if (arg == 38) {
+                                if (args[j + 1] == 2) { // 24 bit color mode
+                                    current_fg = rgb(args[j + 2], args[j + 3], args[j + 4]);
+                                }
+                                j += 4;
+                            } else if (arg == 48) {
+                                if (args[j + 1] == 2) { // 24 bit color mode
+                                    current_bg = rgb(args[j + 2], args[j + 3], args[j + 4]);
+                                }
+                                j += 4;
                             }
                         }
                         i++;
@@ -311,9 +341,9 @@ int fbcon_init() {
     }
 
     is_fbcon_init = 1;
-
+    
     kdebug("\e[40m   \e[41m   \e[42m   \e[43m   \e[44m   \e[45m   \e[46m   \e[47m   \e[0m");
     kdebug("\e[100m   \e[101m   \e[102m   \e[103m   \e[104m   \e[105m   \e[106m   \e[107m   \e[0m");
-
+    
     return 0;
 }

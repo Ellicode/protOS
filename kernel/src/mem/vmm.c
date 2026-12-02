@@ -259,6 +259,8 @@ int vmm_init() {
     pat_set_entry(&pat, 1, 1); // WC
     wrmsr(0x277, pat);
 
+    ticketlock_init(&vmm_lock);
+
     void *pml4_phys = palloc(); // Allocate pml4
     if (pml4_phys == NULL) { kerror("Could not allocate kernel PML4 table"); return 1; }
 

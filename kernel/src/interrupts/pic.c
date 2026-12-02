@@ -24,5 +24,6 @@ void pic_disable() {
 }
 
 void pic_init() {
+    kerror("PIC not yet implemented");
     // TODO: Add legacy PIC support
 }

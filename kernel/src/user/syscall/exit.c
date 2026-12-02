@@ -11,6 +11,8 @@
 #include "sched/thread.h"
 
 void sys_exit(int status) {
+    (void)status;
+
     if (g_curr_thread->proc == NULL) { return; }
     proc_stop(g_curr_thread->proc);
 

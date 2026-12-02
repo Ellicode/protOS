@@ -36,6 +36,8 @@ int sched_init() {
     g_curr_thread       = g_threads;
     thread_count        = 1;
 
+    ticketlock_init(&threads_lock);
+
     kdebug("Thread stack size: %d bytes (%f kb)", THREAD_STACK_SIZE, THREAD_STACK_SIZE / 1024.0);
 
     return 0;
@@ -145,7 +147,7 @@ thread_t *uthread_create(process_t *proc, void (*rip)()) {
     return NULL;
 }
 
-thread_t *kthread_create(void (*rip)()) {
+thread_t *kthread_create(void (*rip)(uint64_t), uint64_t arg) {
     kdebug("Creating user thread (rip=%x)", rip);
 
     int lock1r = ticketlock_lock(&threads_lock);
@@ -171,6 +173,7 @@ thread_t *kthread_create(void (*rip)()) {
     thread->ctx         = ctx;
     thread->ctx_owned   = 1;
     thread->ctx->rip    = (uint64_t)rip;
+    thread->ctx->rdi    = arg;
     thread->ctx->cs     = (uint64_t)GDT_OFFSET_KERNEL_CODE;
     thread->ctx->ss     = (uint64_t)GDT_OFFSET_KERNEL_DATA;
     uintptr_t stack_top = (uintptr_t)stack + THREAD_STACK_SIZE;

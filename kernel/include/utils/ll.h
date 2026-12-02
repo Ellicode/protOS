@@ -22,13 +22,14 @@
     }                                               \
 }
 
-#define LL_APPEND(item, list) {                     \
-    (item)->next = NULL;                            \
-    if ((list) == NULL) {                           \
-        (list) = item;                              \
-    } else {                                        \
-        (item)->prev = (list)->prev;                \
-        (list)->prev->next = item;                  \
-    }                                               \
-    (list)->prev = item;                            \
+#define LL_APPEND(item, list) {       \
+    (item)->next = NULL;              \
+    if ((list) == NULL) {             \
+        (item)->prev = (item);        \
+        (list) = (item);              \
+    } else {                          \
+        (item)->prev = (list)->prev;  \
+        (list)->prev->next = (item);  \
+        (list)->prev = (item);        \
+    }                                 \
 }

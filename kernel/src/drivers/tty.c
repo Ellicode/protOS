@@ -31,6 +31,7 @@ const file_ops_t tty_ops = {
 int tty_create(devfs_node_t *parent, char *name, const tty_ops_t *ops) {
     tty_t *tty = kalloc(sizeof(tty_t));
     if (tty == NULL) { return ENOMEM; }
+    
     tty->id = tty_next_id++;
     tty->ops = ops;
 
@@ -38,6 +39,7 @@ int tty_create(devfs_node_t *parent, char *name, const tty_ops_t *ops) {
     if (node == NULL) { return -1; }
     node->data = tty;
 
+    ticketlock_init(&tty->lock);
     return 0;
 }
 
@@ -63,3 +65,5 @@ int tty_init() {
     }
     return 0;
 }
+
+// meow meow meow :3

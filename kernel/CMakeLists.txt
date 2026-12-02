@@ -6,7 +6,8 @@ add_executable(kernel
     src/drivers/pit.c
     src/drivers/tty.c
     src/drivers/block.c
-    src/drivers/block/ata.c
+    src/drivers/block/ata/ata.c
+    src/drivers/block/ata/identify.c
 
     src/ui/console.c
     src/ui/font.c
@@ -47,6 +48,8 @@ add_executable(kernel
     src/user/syscall/fs.c
 
     src/debug/symbols.c
+
+    src/utils/strsize.c
 
     src/boot.c
     src/panic.c
