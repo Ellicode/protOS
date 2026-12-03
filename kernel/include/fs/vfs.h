@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
+#include "block/drive.h"
 
 #define PATH_MAX        4096
 #define PATH_DELIM      '/'
@@ -55,9 +56,11 @@ typedef struct file_ops_t {
 } file_ops_t;
 
 typedef struct superblock_t {
-    inode_t     *root;
-    file_ops_t  ops;
-    char        *fs_name;
+    char            *fs_name;
+
+    inode_t         *root;
+    block_device_t  *drive;
+    file_ops_t      ops;
 } superblock_t;
 
 extern ino_t g_curr_ino;

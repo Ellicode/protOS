@@ -17,6 +17,7 @@ enum {
     ERANGE,
     ETIMEDOUT,
     EIO,
+    ENODEV,
 
     ERR_NUM,
 };

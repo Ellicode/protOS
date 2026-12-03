@@ -7,6 +7,7 @@
  */
 
 #pragma once
+#include <string.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "boot/cmdline.h"
@@ -14,12 +15,13 @@
 #define MAX_MEMMAP_ENTRIES  64
 #define MAX_MODULES         8
 
-#define INIT(fn, name) {                        \
-    if ((fn)() != 0) {                          \
-        kerror("Failed to initialize " name);   \
-    } else {                                    \
-        ksuccess(name " initialized");          \
-    }                                           \
+#define INIT(fn, name) {                                    \
+    int res = (fn)();                                       \
+    if (res != 0) {                                         \
+        kerror("Failed to initialize %s: %s (%d)", name, strerror(res), res); \
+    } else {                                                \
+        ksuccess(name " initialized");                      \
+    }                                                       \
 }
 
 typedef struct framebuffer_t {

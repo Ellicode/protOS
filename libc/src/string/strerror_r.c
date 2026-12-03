@@ -19,6 +19,7 @@ static char *errmsgs[] = {
     [ERANGE]    = "Result too large",
     [ETIMEDOUT] = "Connection timed out.",
     [EIO]       = "I/O error.",
+    [ENODEV]    = "No such device.",
 };
 
 int strerror_r(int errnum, char *strerrbuf, size_t buflen) {

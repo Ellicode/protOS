@@ -8,6 +8,7 @@
 
 #pragma once
 #include <stdint.h>
+#include "block/drive.h"
 #include "utils/queue.h"
 
 enum {
@@ -79,6 +80,7 @@ enum {
 #define ATA_CMD_CACHE_FLUSH     0xE7
 
 #define ATA_TIMEOUT_MAX 1000000
+#define ATA_RETRIES_MAX 3
 
 typedef struct ata_drive_t {
     unsigned char channel;
@@ -115,8 +117,11 @@ typedef struct ata_channel_t {
     ata_request_t   *requests;
 } ata_channel_t;
 
-void ata_init();
+int ata_init();
 void ata_select_drive(unsigned char channel, unsigned char drive);
 int ata_wait_status(uint16_t io, uint8_t mask, uint8_t value);
 void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, uint32_t word_count);
 void ata_handle_irq(unsigned char channel);
+
+int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags);
+int ata_write(struct block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer, uint16_t flags);

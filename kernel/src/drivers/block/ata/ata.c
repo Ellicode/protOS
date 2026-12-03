@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include "drivers/block/ata/ata.h"
 #include "drivers/block/ata/identify.h"
-#include "drivers/block.h"
+#include "block/drive.h"
 #include "debug/logger.h"
 #include "mem/heap.h"
 #include "utils/io.h"
@@ -19,6 +19,8 @@
 #include "sched/thread.h"
 
 ata_channel_t channels[2];
+
+// I'm still pretty unsatisfied with this driver but i guess that's alright for now
 
 static void ata_400ns_delay(uint16_t control) {
     for (int i = 0; i < 4; i++) {
@@ -37,22 +39,39 @@ void ata_select_drive(unsigned char channel, unsigned char drive) {
 }
 
 int ata_wait_status(uint16_t io, uint8_t mask, uint8_t value) {
-    for (uint32_t i = 0; i < ATA_TIMEOUT_MAX; i++) {
-        uint8_t status = inb(io + ATA_REG_STATUS);
-        if (status & ATA_STAT_ERR) { return -EIO; }
-        if ((status & mask) == value) { return 0; }
+    int last_error = ETIMEDOUT;
+
+    for (uint32_t retry = 0; retry < ATA_RETRIES_MAX; retry++) {
+        for (uint32_t i = 0; i < ATA_TIMEOUT_MAX; i++) {
+            uint8_t status = inb(io + ATA_REG_STATUS);
+
+            if (status == 0xFF) {
+                last_error = ENODEV;
+                break;
+            }
+
+            if (status & ATA_STAT_ERR) {
+                last_error = EIO;
+                break;
+            }
+
+            if ((status & mask) == value) {
+                return 0;
+            }
+        }
     }
-    return -ETIMEDOUT;
+
+    return last_error;
 }
 
 static int ata_wait_irq(ata_channel_t *channel) {
-    if (channel == NULL) { return -EINVAL; }
+    if (channel == NULL) { return EINVAL; }
 
     int res = wait_queue_sleep(&channel->irq_wait, g_curr_thread);
     if (res != 0) { return -res; }
 
-    if (channel->status & ATA_STAT_ERR) { return -EIO; }
-    if (channel->status & ATA_STAT_DF) { return -EIO; }
+    if (channel->status & ATA_STAT_ERR) { return EIO; }
+    if (channel->status & ATA_STAT_DF) { return EIO; }
 
     return channel->status;
 }
@@ -60,12 +79,11 @@ static int ata_wait_irq(ata_channel_t *channel) {
 static int ata_wait(ata_channel_t *channel, uint8_t mask, uint8_t value, unsigned char poll) {
     if (poll) {
         return ata_wait_status(channel->io, mask, value);
-    } else {
-        int status = ata_wait_irq(channel);
-        if (status < 0) { return status; }
-        if ((status & mask) == value) { return 0; }
-        return -EIO;
     }
+    int status = ata_wait_irq(channel);
+    if (status < 0) { return status; }
+    if ((status & mask) == value) { return 0; }
+    return EIO;
 }
 
 void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, uint32_t word_count) {
@@ -211,11 +229,14 @@ static void ata_init_channel(unsigned char channel) {
     ticketlock_init(&chan->worker_wait.lock);
 }
 
-int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, char poll) {
-    kdebug("READ: dev=%x type=%d blocks=%d lba=%d count=%d", dev, dev->type, dev->block_count, lba, count);
-
-    if (dev->type != DRIVE_ATA || lba + count > dev->block_count || buffer == NULL) { return EINVAL; }
+static int ata_request(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags, unsigned char operation) {
+    if (dev == NULL || buffer == NULL) { return EINVAL; }
+    if (dev->type != DRIVE_ATA || lba + count > dev->block_count) { return EINVAL; }
     if (count == 0) { return 0; }
+    if (operation != ATA_REQUEST_READ &&
+        operation != ATA_REQUEST_WRITE) {
+        return EINVAL;
+    }
 
     ata_drive_t *drive = (ata_drive_t *)dev->data;
     ata_channel_t *chan = &channels[drive->channel];
@@ -226,8 +247,8 @@ int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buf
     request->buffer = buffer;
     request->drive = drive;
     request->lba = lba;
-    request->operation = ATA_REQUEST_READ;
-    request->poll = poll;
+    request->operation = operation;
+    request->poll = flags & BLK_OP_POLL;
     
     int submit_res = ata_submit(chan, request);
     if (submit_res != 0) {
@@ -237,33 +258,37 @@ int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buf
 
     int res = request->status;
     kfree(request);
-    
+
     return res;
 }
 
-void ata_init() {
+int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags) {
+    return ata_request(dev, lba, count, buffer, flags, ATA_REQUEST_READ);
+}
+
+int ata_write(struct block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer, uint16_t flags) {
+    return ata_request(dev, lba, count, (void *)buffer, flags, ATA_REQUEST_WRITE);
+}
+
+int ata_init() {
     ata_init_channel(ATA_CHANNEL_PRIMARY);
     ata_init_channel(ATA_CHANNEL_SECONDARY);
 
+    int rc;
     // Check for floating bus first
     if (inb(ATA_IO_PRIMARY + ATA_REG_STATUS) != 0xFF) {
-        ata_identify(ATA_CHANNEL_PRIMARY, ATA_DRIVE_MASTER);
-        ata_identify(ATA_CHANNEL_PRIMARY, ATA_DRIVE_SLAVE);
+        rc = ata_identify(ATA_CHANNEL_PRIMARY, ATA_DRIVE_MASTER);
+        if (!(rc == 0 || rc == ENOENT)) { return rc; }
+        rc = ata_identify(ATA_CHANNEL_PRIMARY, ATA_DRIVE_SLAVE);
+        if (!(rc == 0 || rc == ENOENT)) { return rc; }
     }
 
     if (inb(ATA_IO_SECONDARY + ATA_REG_STATUS) != 0xFF) {
-        ata_identify(ATA_CHANNEL_SECONDARY, ATA_DRIVE_MASTER);
-        ata_identify(ATA_CHANNEL_SECONDARY, ATA_DRIVE_SLAVE);
+        rc = ata_identify(ATA_CHANNEL_SECONDARY, ATA_DRIVE_MASTER);
+        if (!(rc == 0 || rc == ENOENT)) { return rc; }
+        rc = ata_identify(ATA_CHANNEL_SECONDARY, ATA_DRIVE_SLAVE);
+        if (!(rc == 0 || rc == ENOENT)) { return rc; }
     }
 
-    kdebug("reading...");
-    char *buf = kalloc(512);
-    int res = ata_read(g_block_devices->next, 1, 1, buf, 1);
-    if (res != 0) {
-        kdebug("Error when reading sectors: (%d) %s", res, strerror(res));
-    }
-    for (int i = 0; i < 512; i++) {
-        kprintf("%c ", buf[i]);
-    }
-    kprintf("\n");
+    return 0;
 }

@@ -1,6 +1,6 @@
 /**
- * @file        block.h
- * @brief       Block device header file
+ * @file        drive.h
+ * @brief       Hard drive management header file
  *
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode
@@ -14,7 +14,9 @@ enum {
     DRIVE_ATA,
 };
 
-#define BLOCK_DEVICE_NAME_MAX 100
+#define BLOCK_DEVICE_NAME_MAX   100
+
+#define BLK_OP_POLL             (1U << 0U)
 
 typedef struct block_device_t {
     char                name[BLOCK_DEVICE_NAME_MAX];
@@ -25,14 +27,16 @@ typedef struct block_device_t {
             struct block_device_t *dev,
             uint64_t lba,
             uint32_t count,
-            void *buffer
+            void *buffer,
+            uint16_t flags
         );
 
         int (*write)(
             struct block_device_t *dev,
             uint64_t lba,
             uint32_t count,
-            const void *buffer
+            const void *buffer,
+            uint16_t flags
         );
     } ops;
 
@@ -45,6 +49,11 @@ typedef struct block_device_t {
     struct block_device_t      *next;
 } block_device_t;
 
-extern block_device_t *g_block_devices;
+typedef struct partition_t {
+    block_device_t      *device;
+} partition_t;
 
-int block_init();
+extern block_device_t *g_block_devices;
+extern block_device_t *g_root_device;
+
+int drive_init();

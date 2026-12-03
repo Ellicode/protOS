@@ -5,9 +5,11 @@ add_executable(kernel
     src/drivers/serial.c
     src/drivers/pit.c
     src/drivers/tty.c
-    src/drivers/block.c
     src/drivers/block/ata/ata.c
     src/drivers/block/ata/identify.c
+
+    src/block/drive.c
+    src/block/gpt.c
 
     src/ui/console.c
     src/ui/font.c

@@ -9,7 +9,7 @@
 #include <string.h>
 #include "debug/logger.h"
 #include "drivers/block/ata/ata.h"
-#include "drivers/block.h"
+#include "block/drive.h"
 #include "utils/io.h"
 #include "utils/ll.h"
 
@@ -45,7 +45,10 @@ static int ata_register_drive(unsigned char channel, unsigned char drive, uint16
     }
     ata_drive->channel = channel;
     ata_drive->drive = drive;
+
     block_device->data = ata_drive;
+    block_device->ops.read = ata_read;
+    block_device->ops.write = ata_write;
 
     char *model = kalloc(41);
     if (model == NULL) {
@@ -80,8 +83,6 @@ static int ata_register_drive(unsigned char channel, unsigned char drive, uint16
 
     LL_APPEND(block_device, g_block_devices);
 
-    kdebug("Block device: type=%d blocks=%d data=%x", block_device->type, block_device->block_count, block_device->data);
-
     kfree(identify_buf);
     return 0;
 }
@@ -92,6 +93,9 @@ int ata_identify(unsigned char channel, unsigned char drive) {
     uint16_t io = channel == ATA_CHANNEL_PRIMARY ? ATA_IO_PRIMARY : ATA_IO_SECONDARY;
     ata_select_drive(channel, drive);
 
+    int rc = ata_wait_status(io, ATA_STAT_BSY, 0);
+    if (rc != 0) { return rc; }
+
     outb(io + ATA_REG_SECTOR_COUNT, 0);
     outb(io + ATA_REG_LBA0, 0);
     outb(io + ATA_REG_LBA1, 0);
@@ -99,17 +103,14 @@ int ata_identify(unsigned char channel, unsigned char drive) {
 
     outb(io + ATA_REG_CMD, ATA_CMD_IDENTIFY);
     uint8_t status = inb(io + ATA_REG_STATUS);
-    if (status == 0) { return -ENOENT; }
-
-    int rc = ata_wait_status(io, ATA_STAT_BSY, 0);
-    if (rc < 0) { return rc; }
+    if (status == 0) { return ENOENT; }
 
     uint8_t lba1 = inb(io + ATA_REG_LBA1);
     uint8_t lba2 = inb(io + ATA_REG_LBA2);
-    if (lba1 != 0 || lba2 != 0) { return -ENOENT; }
+    if (lba1 != 0 || lba2 != 0) { return ENOENT; }
 
     rc = ata_wait_status(io, ATA_STAT_DRQ, ATA_STAT_DRQ);
-    if (rc < 0) { return rc; }
+    if (rc != 0) { return rc; }
 
     uint16_t *identify_buf = kalloc(512);
     if (identify_buf == NULL) { return ENOMEM; }

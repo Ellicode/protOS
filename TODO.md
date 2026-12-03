@@ -2,11 +2,11 @@
 
 ### In progress
 
-- [ ] ATA driver
+- [x] ATA driver
+- [ ] GPT parsing
 
 ### Coming soon
 
-- [ ] GPT parsing
 - [ ] Ext2 filesystem
 - [ ] Cleanup VFS
 

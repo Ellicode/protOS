@@ -14,7 +14,7 @@
 #include "dt/gdt.h"
 #include "dt/idt.h"
 #include "drivers/serial.h"
-#include "drivers/block.h"
+#include "block/drive.h"
 #include "drivers/tty.h"
 #include "cpu/sse.h"
 #include "user/proc.h"
@@ -54,8 +54,8 @@ void kboot() {
     INIT(fbcon_init, "Framebuffer console");
     INIT(apic_init, "APIC");
     INIT(sched_init, "Scheduler");
-    INIT(block_init, "Block storage");
     INIT(vfs_init, "VFS");
+    INIT(drive_init, "Block devices");
     INIT(tty_init, "TTY");
     
     kinfo("Welcome to \e[1;96mProtOS\e[0m! Enjoy your stay :3");
