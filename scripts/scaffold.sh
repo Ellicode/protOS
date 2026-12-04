@@ -24,7 +24,7 @@ echo -e "\e[94mCreating hard drive image\e[0m"
 
 qemu-img create -f raw hda.qcow2 256M
 sgdisk -o hda.qcow2
-sgdisk -n 1:2048:0 -t 1:ef00 hda.qcow2 -u 1:12345678-1234-4321-8765-123456789abc
+sgdisk -n 1:2048:0 -t 1:ef00 hda.qcow2 -u 1:12345678-1234-6767-0000-123456789ABC
 
 printf "\e[93mPARTITION UNIQUE GUID: "
 sgdisk -i 1 hda.qcow2 | awk '/Partition unique GUID:/ {print $4}'

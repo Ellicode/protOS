@@ -9,5 +9,5 @@
 #pragma once
 #include <stddef.h>
 
-static inline size_t strsize_r(size_t size, char *buf);
-static inline char *strsize(size_t size);
+size_t strsize_r(size_t size, char *buf);
+char *strsize(size_t size);

@@ -10,6 +10,7 @@ add_executable(kernel
 
     src/block/drive.c
     src/block/gpt.c
+    src/block/guid.c
 
     src/ui/console.c
     src/ui/font.c

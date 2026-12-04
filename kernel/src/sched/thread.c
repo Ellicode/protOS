@@ -148,20 +148,20 @@ thread_t *uthread_create(process_t *proc, void (*rip)()) {
 }
 
 thread_t *kthread_create(void (*rip)(uint64_t), uint64_t arg) {
-    kdebug("Creating user thread (rip=%x)", rip);
+    kdebug("Creating kernel thread (rip=%x)", rip);
 
     int lock1r = ticketlock_lock(&threads_lock);
 
-    thread_t *thread    = kalloc(sizeof(thread_t));
+    thread_t *thread = kalloc(sizeof(thread_t));
     if (thread == NULL) {
         goto failure;
     }
-    isr_frame_t *ctx    = kalloc(sizeof(isr_frame_t));
+    isr_frame_t *ctx = kalloc(sizeof(isr_frame_t));
     if (ctx == NULL) {
         kfree(thread);
         goto failure;
     }
-    void *stack         = kalloc(THREAD_STACK_SIZE); 
+    void *stack = kalloc(THREAD_STACK_SIZE); 
     if (stack == NULL) { 
         kfree(thread);
         kfree(ctx);

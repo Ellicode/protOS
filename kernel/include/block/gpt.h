@@ -8,17 +8,10 @@
 
 #pragma once
 #include <stdint.h>
+#include "block/guid.h"
 #include "block/drive.h"
 
 #define GPT_HEADER_LBA 1
-
-typedef struct guid_t {
-    uint32_t    time_low;
-    uint16_t    time_mid;
-    uint16_t    time_high;
-    uint16_t    clock_seq;
-    char        node[6];
-} __attribute__((packed)) guid_t;
 
 typedef struct gpt_header_t {
     char        signature[8];
@@ -45,4 +38,4 @@ typedef struct gpt_part_header_t {
     uint64_t    attributes;
 } __attribute__((packed)) gpt_part_header_t;
 
-int gpt_read(block_device_t *dev);
+int gpt_read(block_device_t *dev, guid_t *root);

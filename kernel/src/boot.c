@@ -50,17 +50,17 @@ void kboot() {
     INIT(idt_init, "IDT");
     INIT(fpmm_init, "PMM (Freelist)");
     INIT(vmm_init, "VMM");
+    INIT(apic_init, "APIC");
     INIT(heap_init, "Heap");
     INIT(fbcon_init, "Framebuffer console");
-    INIT(apic_init, "APIC");
     INIT(sched_init, "Scheduler");
-    INIT(vfs_init, "VFS");
     INIT(drive_init, "Block devices");
+    INIT(vfs_init, "VFS");
     INIT(tty_init, "TTY");
     
     kinfo("Welcome to \e[1;96mProtOS\e[0m! Enjoy your stay :3");
-
-    kdebug("Current thread: %x", g_curr_thread->ctx);
+    double boot_time_ms = (double)g_lapic_timer_ticks / (double)LAPIC_TIMER_HZ;
+    kdebug("Booted in %fms. Still faster than windows!", boot_time_ms);
 
     enable_interrupts();
     char *argv[] = { "meow", "mrrp", "maow", "mraow", "nyaa" };

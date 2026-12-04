@@ -9,6 +9,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "block/guid.h"
 
 enum {
     DRIVE_ATA,
@@ -51,9 +52,18 @@ typedef struct block_device_t {
 
 typedef struct partition_t {
     block_device_t      *device;
+
+    guid_t              unique_guid;
+
+    uint64_t            start_lba;
+    uint64_t            end_lba;
+
+    struct partition_t  *next;
+    struct partition_t  *prev;
 } partition_t;
 
 extern block_device_t *g_block_devices;
-extern block_device_t *g_root_device;
+extern partition_t *g_partitions;
+extern partition_t *g_root_partition;
 
 int drive_init();
