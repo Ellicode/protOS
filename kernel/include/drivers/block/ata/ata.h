@@ -90,10 +90,12 @@ typedef struct ata_drive_t {
 } ata_drive_t;
 
 typedef struct ata_request_t {
-    uint64_t                lba;
-    uint64_t                block_count;
+    lba_t                   lba;
+    size_t                  sector_count;
+
     unsigned char           operation;
     unsigned char           poll;
+    
     uint16_t                *buffer;
     int                     status;
     wait_queue_t            queue;
@@ -120,8 +122,8 @@ typedef struct ata_channel_t {
 int ata_init();
 void ata_select_drive(unsigned char channel, unsigned char drive);
 int ata_wait_status(uint16_t io, uint8_t mask, uint8_t value);
-void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, uint32_t word_count);
+void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, size_t word_count);
 void ata_handle_irq(unsigned char channel);
 
-int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags);
-int ata_write(struct block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer, uint16_t flags);
+int ata_read(struct block_device_t *dev, lba_t lba, size_t count, void *buffer, uint16_t flags);
+int ata_write(struct block_device_t *dev, lba_t lba, size_t count, const void *buffer, uint16_t flags);

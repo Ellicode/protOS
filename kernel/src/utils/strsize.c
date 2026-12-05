@@ -19,8 +19,8 @@ const char *suffixes[] = {
 size_t suffix_sizes[] = {
     1,
     1024,
-    1024*1024,
-    1024*1024*1024,
+    (size_t)1024*1024,
+    (size_t)1024*1024*1024,
 };
 
 size_t strsize_r(size_t size, char *buf) {

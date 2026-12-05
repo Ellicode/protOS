@@ -86,7 +86,7 @@ static int ata_wait(ata_channel_t *channel, uint8_t mask, uint8_t value, unsigne
     return EIO;
 }
 
-void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, uint32_t word_count) {
+void ata_transfer_data(uint16_t io, unsigned char operation, uint16_t *buffer, size_t word_count) {
     for (uint32_t i = 0; i < word_count; i++) {
         if (operation == ATA_REQUEST_READ) {
             buffer[i] = inw(io + ATA_REG_DATA);
@@ -122,7 +122,7 @@ static int ata_execute_request(ata_request_t *request) {
     if (request->operation != ATA_REQUEST_READ && request->operation != ATA_REQUEST_WRITE) { return EINVAL; }
 
     uint16_t io = request->drive->channel == ATA_CHANNEL_PRIMARY ? ATA_IO_PRIMARY : ATA_IO_SECONDARY;
-    uint32_t sector_count = (uint32_t)request->block_count;
+    uint32_t sector_count = (uint32_t)request->sector_count;
     ata_select_drive(request->drive->channel, request->drive->drive);
 
     ata_channel_t *chan = &channels[request->drive->channel];
@@ -179,7 +179,7 @@ static int ata_execute_request(ata_request_t *request) {
 static int ata_submit(ata_channel_t *channel, ata_request_t *request) {
     if (channel == NULL || request == NULL) { return EINVAL; }
 
-    kdebug("request { block_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%x, op=%d, poll=%d, status=%d }", request->block_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
+    kdebug("request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
 
     if (request->poll) {
         return ata_execute_request(request);
@@ -229,9 +229,9 @@ static void ata_init_channel(unsigned char channel) {
     ticketlock_init(&chan->worker_wait.lock);
 }
 
-static int ata_request(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags, unsigned char operation) {
+static int ata_request(struct block_device_t *dev, lba_t lba, size_t count, void *buffer, uint16_t flags, unsigned char operation) {
     if (dev == NULL || buffer == NULL) { return EINVAL; }
-    if (dev->type != DRIVE_ATA || lba + count > dev->block_count) { return EINVAL; }
+    if (dev->type != DRIVE_ATA || lba + count > dev->sector_count) { return EINVAL; }
     if (count == 0) { return 0; }
     if (operation != ATA_REQUEST_READ &&
         operation != ATA_REQUEST_WRITE) {
@@ -243,12 +243,12 @@ static int ata_request(struct block_device_t *dev, uint64_t lba, uint32_t count,
 
     ata_request_t *request = kalloc(sizeof(ata_request_t));
     if (request == NULL) { return ENOMEM; }
-    request->block_count = count;
+    request->sector_count = count;
     request->buffer = buffer;
     request->drive = drive;
     request->lba = lba;
     request->operation = operation;
-    request->poll = flags & BLK_OP_POLL;
+    request->poll = flags & D_POLL;
     
     int submit_res = ata_submit(chan, request);
     if (submit_res != 0) {
@@ -262,11 +262,11 @@ static int ata_request(struct block_device_t *dev, uint64_t lba, uint32_t count,
     return res;
 }
 
-int ata_read(struct block_device_t *dev, uint64_t lba, uint32_t count, void *buffer, uint16_t flags) {
+int ata_read(struct block_device_t *dev, lba_t lba, size_t count, void *buffer, uint16_t flags) {
     return ata_request(dev, lba, count, buffer, flags, ATA_REQUEST_READ);
 }
 
-int ata_write(struct block_device_t *dev, uint64_t lba, uint32_t count, const void *buffer, uint16_t flags) {
+int ata_write(struct block_device_t *dev, lba_t lba, size_t count, const void *buffer, uint16_t flags) {
     return ata_request(dev, lba, count, (void *)buffer, flags, ATA_REQUEST_WRITE);
 }
 

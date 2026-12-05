@@ -24,10 +24,10 @@ typedef struct gpt_header_t {
     uint64_t    first_usable_block;
     uint64_t    last_usable_block;
     guid_t      guid;
-    uint64_t    part_table_lba;
-    uint32_t    part_table_count;
-    uint32_t    part_table_size;
-    uint32_t    part_table_crc32;
+    uint64_t    array_lba;
+    uint32_t    array_count;
+    uint32_t    array_size;
+    uint32_t    array_crc32;
 } __attribute__((packed)) gpt_header_t;
 
 typedef struct gpt_part_header_t {

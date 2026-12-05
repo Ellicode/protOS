@@ -18,9 +18,23 @@ block_device_t *g_block_devices = NULL;
 partition_t *g_partitions       = NULL;
 partition_t *g_root_partition   = NULL;
 
-int drive_init() {
-    INIT(ata_init, "ATA");
+int part_read(partition_t *part, lba_t lba, size_t count, char *buf, uint16_t flags) {
+    if (part == NULL || buf == NULL) { return EINVAL; }
+    if (count == 0) { return 0; }
+    if (part->start_lba + lba > part->end_lba) { return EINVAL; };
 
+    return part->device->ops.read(part->device, part->start_lba + lba, count, buf, flags);
+}
+
+int part_write(partition_t *part, lba_t lba, size_t count, const char *buf, uint16_t flags) {
+    if (part == NULL || buf == NULL) { return EINVAL; }
+    if (count == 0) { return 0; }
+    if (part->start_lba + lba > part->end_lba) { return EINVAL; };
+
+    return part->device->ops.write(part->device, part->start_lba + lba, count, buf, flags);
+}
+
+int drive_init() {
     char *root_guid_str = kalloc(64);
     cmdline_get("root", root_guid_str, 64);
     kdebug("Root partition GUID: %s", root_guid_str);
@@ -28,23 +42,28 @@ int drive_init() {
     guid_t *root_guid = kalloc(sizeof(guid_t));
     int res = str_to_guid(root_guid_str, root_guid);
     if (res != 0) {
-        kerror("Invalid root GUID format: %s (%d). Please use the following format: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX", strerror(res), res);
+        kerror("Invalid root GUID format. Please use the following format: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX");
         return res;
     }
 
     kfree(root_guid_str);
-    
-    kdebug("Decoded root GUID: %s", guid_to_str(root_guid));
+
+    INIT(ata_init, "ATA");
 
     // Run once every driver is initialized
     block_device_t *dev = g_block_devices;
     while (dev != NULL) {
-        kinfo("\"%s\" (%d blocks @ %dB = %s)", dev->name, dev->block_count, dev->block_size, strsize(dev->block_count * dev->block_size));
+        kinfo("\"%s\" (%d sectors @ %dB = %s)", dev->name, dev->sector_count, dev->sector_size, strsize(dev->sector_count * dev->sector_size));
        
         gpt_read(dev, root_guid);
         dev = dev->next;
     }
     
+    char *buf = kalloc(g_root_partition->device->sector_size * 2);
+    part_read(g_root_partition, 2, 2, buf, D_POLL);
+    for (int i = 0; i < g_root_partition->device->sector_size * 2; i++) {
+        kprintf("%02x", (uint8_t)buf[i]);
+    }
 
     return 0;
 }

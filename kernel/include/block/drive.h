@@ -17,7 +17,9 @@ enum {
 
 #define BLOCK_DEVICE_NAME_MAX   100
 
-#define BLK_OP_POLL             (1U << 0U)
+#define D_POLL                  (1U << 0U)
+
+typedef uint64_t lba_t;
 
 typedef struct block_device_t {
     char                name[BLOCK_DEVICE_NAME_MAX];
@@ -26,23 +28,23 @@ typedef struct block_device_t {
     struct block_device_ops_t {
         int (*read)(
             struct block_device_t *dev,
-            uint64_t lba,
-            uint32_t count,
+            lba_t lba,
+            size_t count,
             void *buffer,
             uint16_t flags
         );
 
         int (*write)(
             struct block_device_t *dev,
-            uint64_t lba,
-            uint32_t count,
+            lba_t lba,
+            size_t count,
             const void *buffer,
             uint16_t flags
         );
     } ops;
 
-    size_t              block_size;
-    size_t              block_count;
+    size_t              sector_size;
+    size_t              sector_count;
 
     void                *data;
 

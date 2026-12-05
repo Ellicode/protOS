@@ -72,7 +72,7 @@ int str_to_guid(const char* str, guid_t *guid) {
     guid->clock_seq_low = (uint8_t)c_seq_low;
 
     for (int i = 0; i < 6; i++) {
-        guid->node[i] = (char)((node_val >> ((5 - i) * 8)) & 0xFFU);
+        guid->node[i] = (char)((node_val >> ((5U - i) * 8)) & 0xFFU);
     }
 
     return 0;

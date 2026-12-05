@@ -16,9 +16,12 @@
 int gpt_read(block_device_t *dev, guid_t *root) {
     if (dev == NULL) { return EINVAL; }
 
-    char *header_buf = kalloc(dev->block_size);
+    char *header_buf = NULL;
+    char *array_buf = NULL;
+
+    header_buf = kalloc(dev->sector_size);
     if (header_buf == NULL) { return ENOMEM; }
-    int ret = dev->ops.read(dev, GPT_HEADER_LBA, 1, header_buf, BLK_OP_POLL);
+    int ret = dev->ops.read(dev, GPT_HEADER_LBA, 1, header_buf, D_POLL);
     if (ret != 0) { 
         kerror("Could not read GPT header: %s (%d)", strerror(ret), ret);
         return ret;
@@ -26,48 +29,74 @@ int gpt_read(block_device_t *dev, guid_t *root) {
     
     // Basic validation, needs further improvements
     gpt_header_t *header = (gpt_header_t *)header_buf;
+
     if (strncmp(header->signature, "EFI PART", 8) != 0) {
         kdebug("Invalid GPT header, skipping this drive...");
         goto inval;
     }
-    if (header->size < sizeof(gpt_header_t)) {
-        kdebug("Invalid header size");
+
+    if (header->size < sizeof(gpt_header_t) || header->size > dev->sector_size) {
+        kerror("Invalid header size");
         goto inval;
     }
+
     if (header->lba != GPT_HEADER_LBA) {
-        kdebug("Invalid LBA");
+        kerror("Invalid current LBA");
         goto inval;
     } 
-    // TODO: add crc32 check
 
-    kdebug("gpt_header { rev=%d, size=%d, lba=%d, alt_lba=%d, first_usable_block=%d, last_usable_block=%d, part_table_lba=%d, part_table_count=%d, part_table_size=%d }", header->revision, header->size, header->lba, header->alt_lba, header->first_usable_block, header->last_usable_block, header->part_table_lba, header->part_table_count, header->part_table_size);
-
-    uint64_t table_size = (uint64_t)header->part_table_count * header->part_table_size;
-    uint32_t table_blocks = (table_size + dev->block_size - 1) / dev->block_size;
-
-    if (header->part_table_lba >= dev->block_count) {
-        kdebug("GPT table out of bounds");
+    if (header->first_usable_block > header->last_usable_block || header->last_usable_block > dev->sector_count) {
+        kerror("Invalid usable block range");
         goto inval;
     }
 
-    char *part_table_buf = kalloc((size_t)table_blocks * dev->block_size);
-    if (part_table_buf == NULL) { return ENOMEM; }
-    int table_ret = dev->ops.read(dev, header->part_table_lba, table_blocks, part_table_buf, BLK_OP_POLL);
+    if (header->alt_lba > dev->sector_count) {
+        kerror("Invalid alternate LBA");
+        goto inval;
+    }
+
+    if (header->array_count == 0) {
+        kerror("No partitions have been created in this drive");
+        goto inval;
+    }
+    // TODO: add crc32 check
+
+    kdebug("gpt_header { rev=%d, size=%d, lba=%d, alt_lba=%d, first_usable_block=%d, last_usable_block=%d, array_lba=%d, array_count=%d, array_size=%d }", header->revision, header->size, header->lba, header->alt_lba, header->first_usable_block, header->last_usable_block, header->array_lba, header->array_count, header->array_size);
+
+    uint64_t array_size = (uint64_t)header->array_count * header->array_size;
+    uint32_t array_blocks = (array_size + dev->sector_size - 1) / dev->sector_size;
+
+    if (header->array_lba >= dev->sector_count || array_blocks > dev->sector_count - header->array_lba) {
+        kerror("GPT array out of bounds");
+        goto inval;
+    }
+
+    if (header->array_size < sizeof(gpt_part_header_t)) {
+        kerror("Invalid partition array entry size");
+        goto inval;
+    }
+
+    array_buf = kalloc((size_t)array_blocks * dev->sector_size);
+    if (array_buf == NULL) { return ENOMEM; }
+
+    int table_ret = dev->ops.read(dev, header->array_lba, array_blocks, array_buf, D_POLL);
     if (table_ret != 0) {
-        kerror("Could not read GPT table: %s (%d)", strerror(table_ret), table_ret);
+        kerror("Could not read GPT array: %s (%d)", strerror(table_ret), table_ret);
         if (header_buf != NULL) { kfree(header_buf); }
         return table_ret;
     }
 
-    gpt_part_header_t *part_table = (gpt_part_header_t *)part_table_buf;
-    for (uint32_t i = 0; i < header->part_table_count; i++) {
-        gpt_part_header_t partition_hdr = part_table[i];
+    gpt_part_header_t *array = (gpt_part_header_t *)array_buf;
+    for (uint32_t i = 0; i < header->array_count; i++) {
+        gpt_part_header_t partition_hdr = array[i];
+
         if (guid_is_zero(&partition_hdr.type_guid)) { continue; }
         if (partition_hdr.start_lba > partition_hdr.end_lba) {
             goto inval;
         }
+
         if (partition_hdr.end_lba > header->last_usable_block || partition_hdr.start_lba < header->first_usable_block) {
-            kdebug("GPT partition out of bounds");
+            kerror("GPT partition out of bounds");
             goto inval;
         }
         // TODO: add more checks and crc32
@@ -77,7 +106,7 @@ int gpt_read(block_device_t *dev, guid_t *root) {
         partition_t *partition = kalloc(sizeof(partition_t));
         if (partition == NULL) { 
             if (header_buf != NULL) { kfree(header_buf); }
-            if (part_table_buf != NULL) { kfree(part_table_buf); }
+            if (array_buf != NULL) { kfree(array_buf); }
             return ENOMEM;
         }
         partition->device       = dev;
@@ -93,13 +122,12 @@ int gpt_read(block_device_t *dev, guid_t *root) {
         }
     }
     
-
     kfree(header_buf);
-    kfree(part_table_buf);
+    kfree(array_buf);
     return 0;
 
     inval:
     if (header_buf != NULL) { kfree(header_buf); }
-    if (part_table_buf != NULL) { kfree(part_table_buf); }
+    if (array_buf != NULL) { kfree(array_buf); }
     return EINVAL;
 }

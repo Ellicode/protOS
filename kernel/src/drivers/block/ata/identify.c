@@ -65,20 +65,20 @@ static int ata_register_drive(unsigned char channel, unsigned char drive, uint16
     if (ata_drive->is_lba48_supported) {
         uint64_t sectors;
         memcpy(&sectors, &identify_buf[100], sizeof(sectors));
-        block_device->block_count = sectors;
+        block_device->sector_count = sectors;
     } else {
         uint32_t sectors;
         memcpy(&sectors, &identify_buf[60], sizeof(sectors));
-        block_device->block_count = sectors;
+        block_device->sector_count = sectors;
     }
 
-    block_device->block_size = 512;
+    block_device->sector_size = 512;
     uint16_t word106 = identify_buf[106];
     if ((word106 & 0xC000U) == 0x4000U && (word106 & (1U << 12U))) {
         uint32_t logical_sectors;
         memcpy(&logical_sectors, &identify_buf[117], sizeof(logical_sectors));
         uint64_t logical_size = (uint64_t)logical_sectors * 2U;
-        if (logical_size >= 512U) { block_device->block_size = (size_t)logical_size; }
+        if (logical_size >= 512U) { block_device->sector_size = (size_t)logical_size; }
     }
 
     LL_APPEND(block_device, g_block_devices);
