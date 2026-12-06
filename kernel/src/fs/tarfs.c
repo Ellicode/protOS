@@ -18,6 +18,7 @@
 
 superblock_t *g_tarfs_sb;
 tarfs_node_t *g_tarfs_root;
+inode_ops_t *g_tarfs_ops;
 
 mode_t us_types[] = {
     [USTAR_NORMAL_ALT]      = S_IFREG,
@@ -40,6 +41,30 @@ static tarfs_node_t *tarfs_find_child(tarfs_node_t *parent, const char *name) {
     return NULL;
 }
 
+static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
+    tarfs_node_t *node = parent->data;
+    tarfs_node_t *out_node = tarfs_find_child(node, name);
+    if (out_node == NULL) { return ENOENT; }
+    *out = &out_node->inode;
+    return 0;
+}
+
+static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
+    if (buffer == NULL) { return -1; }
+
+    tarfs_node_t *node = fd->inode->data;
+    
+    if (fd->off >= node->inode.size) { return 0; } 
+
+    size_t rem = node->inode.size - fd->off;
+    size_t to_read = (count < rem) ? count : rem;
+
+    void *data = node->addr + fd->off;    
+    memcpy(buffer, data, to_read); 
+
+    return (ssize_t)to_read;
+}
+
 static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, ustar_node_t *us_node) {
     tarfs_node_t *existing = tarfs_find_child(parent, name);
     if (existing) { return existing; }
@@ -57,11 +82,14 @@ static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, u
     node->inode.data        = node;
     node->inode.parent_sb   = g_tarfs_sb;
     node->inode.id          = ++g_curr_ino;
+    node->inode.ops         = g_tarfs_ops;
 
     node->next = parent->child;
     parent->child = node;
     return node;
 }
+
+
 
 static tarfs_node_t *tarfs_map_path(tarfs_node_t *root, ustar_node_t *header) {
     tarfs_node_t *current = root;
@@ -101,30 +129,6 @@ static tarfs_node_t *tarfs_map_path(tarfs_node_t *root, ustar_node_t *header) {
     return current;
 }
 
-static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
-    tarfs_node_t *node = parent->data;
-    tarfs_node_t *out_node = tarfs_find_child(node, name);
-    if (out_node == NULL) { return ENOENT; }
-    *out = &out_node->inode;
-    return 0;
-}
-
-static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
-    if (buffer == NULL) { return -1; }
-
-    tarfs_node_t *node = fd->inode->data;
-    
-    if (fd->off >= node->inode.size) { return 0; } 
-
-    size_t rem = node->inode.size - fd->off;
-    size_t to_read = (count < rem) ? count : rem;
-
-    void *data = node->addr + fd->off;    
-    memcpy(buffer, data, to_read); 
-
-    return (ssize_t)to_read;
-}
-
 superblock_t *tarfs_init() {
     if (g_boot_info.modules.count == 0) { 
         kerror("No boot modules detected. Please check your %s bootloader configuration.", g_boot_info.protocol);
@@ -132,17 +136,29 @@ superblock_t *tarfs_init() {
     }
 
     g_tarfs_root = kalloc(sizeof(tarfs_node_t));
+    if (g_tarfs_root == NULL) { return NULL; }
     g_tarfs_root->inode.type        = S_IFDIR;
     g_tarfs_root->inode.data        = g_tarfs_root;
     g_tarfs_root->inode.id          = ++g_curr_ino;
 
     g_tarfs_sb = kalloc(sizeof(superblock_t));
+    if (g_tarfs_sb == NULL) {
+        kfree(g_tarfs_root);
+        return NULL;
+    }
     g_tarfs_sb->fs_name             = "TARFS";
-    g_tarfs_sb->ops.lookup          = tarfs_lookup;
-    g_tarfs_sb->ops.read            = tarfs_read;
-
     g_tarfs_sb->root                = &g_tarfs_root->inode;
 
+    g_tarfs_ops = kalloc(sizeof(inode_ops_t));
+    if (g_tarfs_ops == NULL) {
+        kfree(g_tarfs_sb);
+        kfree(g_tarfs_root);
+        return NULL;
+    }
+    g_tarfs_ops->lookup             = tarfs_lookup; 
+    g_tarfs_ops->read               = tarfs_read; 
+
+    g_tarfs_root->inode.ops         = g_tarfs_ops;
     g_tarfs_root->inode.parent_sb   = g_tarfs_sb;
 
     boot_module_t initrd = g_boot_info.modules.entries[0];

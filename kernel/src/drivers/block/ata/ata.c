@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include "drivers/block/ata/ata.h"
 #include "drivers/block/ata/identify.h"
-#include "block/drive.h"
+#include "block/part.h"
 #include "debug/logger.h"
 #include "mem/heap.h"
 #include "utils/io.h"
@@ -157,11 +157,14 @@ static int ata_execute_request(ata_request_t *request) {
         outb(io + ATA_REG_CMD, request->operation == ATA_REQUEST_READ ? ATA_CMD_READ_SECT : ATA_CMD_WRITE_SECT);
     }
 
-    rc = ata_wait(chan, ATA_STAT_DRQ, ATA_STAT_DRQ, request->poll);
-    if (rc != 0) { return rc; }
+    uint16_t *buffer = request->buffer;
 
-    uint32_t word_count = sector_count * 256U;
-    ata_transfer_data(io, request->operation, request->buffer, word_count);
+    for (int sector = 0; sector < sector_count; sector++) {
+        rc = ata_wait(chan, ATA_STAT_DRQ, ATA_STAT_DRQ, request->poll);
+        if (rc != 0) { return rc; }
+        uint16_t *ptr = buffer + (sector * 256U);
+        ata_transfer_data(io, request->operation, ptr, 256U);
+    }
 
     rc = ata_wait(chan, ATA_STAT_BSY, 0, request->poll);
     if (rc != 0) { return rc; }
@@ -173,6 +176,9 @@ static int ata_execute_request(ata_request_t *request) {
         if (rc != 0) { return rc; }
     }
 
+    uint8_t status = inb(io + ATA_REG_STATUS);
+    if (status & ATA_STAT_ERR) { return EIO; }
+
     return 0;
 }
 
@@ -182,7 +188,8 @@ static int ata_submit(ata_channel_t *channel, ata_request_t *request) {
     kdebug("request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
 
     if (request->poll) {
-        return ata_execute_request(request);
+        request->status = ata_execute_request(request);
+        return request->status;
     }
 
     int lock = ticketlock_lock(&channel->lock);
@@ -258,6 +265,8 @@ static int ata_request(struct block_device_t *dev, lba_t lba, size_t count, void
 
     int res = request->status;
     kfree(request);
+
+    kdebug("request complete { status=%d }", res);
 
     return res;
 }

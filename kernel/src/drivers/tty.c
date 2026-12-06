@@ -24,7 +24,7 @@ static ssize_t tty_write(file_descriptor_t *fd, const void *buffer, size_t count
     return tty->ops->write(tty, buffer, count);
 }
 
-const file_ops_t tty_ops = {
+const inode_ops_t tty_ops = {
     .write = tty_write,
 };
 

@@ -9,7 +9,7 @@
 #pragma once
 #include <stdint.h>
 #include "block/guid.h"
-#include "block/drive.h"
+#include "block/part.h"
 
 #define GPT_HEADER_LBA 1
 

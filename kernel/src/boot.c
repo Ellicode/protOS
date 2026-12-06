@@ -14,7 +14,7 @@
 #include "dt/gdt.h"
 #include "dt/idt.h"
 #include "drivers/serial.h"
-#include "block/drive.h"
+#include "block/part.h"
 #include "drivers/tty.h"
 #include "cpu/sse.h"
 #include "user/proc.h"
@@ -54,12 +54,12 @@ void kboot() {
     INIT(heap_init, "Heap");
     INIT(fbcon_init, "Framebuffer console");
     INIT(sched_init, "Scheduler");
-    INIT(drive_init, "Block devices");
+    INIT(part_init, "Partition");
     INIT(vfs_init, "VFS");
     INIT(tty_init, "TTY");
     
     kinfo("Welcome to \e[1;96mProtOS\e[0m! Enjoy your stay :3");
-    double boot_time_ms = (double)g_lapic_timer_ticks / (double)LAPIC_TIMER_HZ;
+    double boot_time_ms = ((double)g_lapic_timer_ticks / (double)LAPIC_TIMER_HZ) / 1000;
     kdebug("Booted in %fms. Still faster than windows!", boot_time_ms);
 
     enable_interrupts();

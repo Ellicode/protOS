@@ -3,12 +3,14 @@
 ### In progress
 
 - [x] ATA driver
-- [ ] GPT parsing
+- [x] GPT parsing
+- [ ] Ext2 filesystem
 
 ### Coming soon
 
-- [ ] Ext2 filesystem
 - [ ] Cleanup VFS
+- [ ] Use bools
+- [ ] Improve comments
 
 ### Scheduled
 

@@ -20,17 +20,15 @@ ino_t g_curr_ino = 0;
 superblock_t *g_rootfs = NULL;
 
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
-    if (!parent->parent_sb) {
-        kwarn("Fnode %d does not have a parent superblock", parent->id);
-        return NULL;
-    }
-    if (!parent->parent_sb->ops.lookup) {
+    if (parent == NULL || path == NULL) { return NULL; }
+
+    if (!parent->ops || !parent->ops->lookup) {
         kwarn("Filesystem \"%s\" does not support LOOKUP", parent->parent_sb->fs_name);
         return NULL;
     }
 
     inode_t *out;
-    int res = parent->parent_sb->ops.lookup(parent, path, &out);
+    int res = parent->ops->lookup(parent, path, &out);
 
     if (res != 0) { return NULL; }
 
@@ -87,20 +85,24 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
 }
 
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
-    if (!fd->inode->parent_sb) {
-        kwarn("Inode %d does not have a parent superblock", fd->inode->id);
-        return -1; // TODO: Use actual error codes
+    if (buffer == NULL) {
+        kdebug("Invalid buffer");
+        return -1;
     }
-    if (!fd->inode->parent_sb->ops.read) {
-        kwarn("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
+    if (fd == NULL || fd->inode == NULL) {
+        kdebug("Invalid file descriptor");
+        return -1;
+    }
+    if (fd->inode->ops == NULL || fd->inode->ops->read == NULL) {
+        kdebug("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
         return -1;
     }
     if (!(fd->flags & O_RDONLY)) {
-        kwarn("Missing O_RDONLY flag", fd->inode->parent_sb->fs_name);
+        kdebug("Missing O_RDONLY flag", fd->inode->parent_sb->fs_name);
         return -1;
     }
 
-    ssize_t ret = fd->inode->parent_sb->ops.read(fd, buffer, count);
+    ssize_t ret = fd->inode->ops->read(fd, buffer, count);
     fd->off += (off_t)ret;
 
     return ret;
@@ -108,11 +110,15 @@ ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
 
 
 ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
-    if (!fd->inode->parent_sb) {
-        kwarn("Inode %d does not have a parent superblock", fd->inode->id);
+    if (buffer == NULL) {
+        kdebug("Invalid buffer");
         return -1;
     }
-    if (!fd->inode->parent_sb->ops.write) {
+    if (fd == NULL || fd->inode == NULL) {
+        kdebug("Invalid file descriptor");
+        return -1;
+    }
+    if (fd->inode->ops == NULL || fd->inode->ops->write == NULL) {
         kwarn("Filesystem \"%s\" does not support WRITE", fd->inode->parent_sb->fs_name);
         return -1;
     }
@@ -121,7 +127,7 @@ ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
         return -1;
     }
 
-    ssize_t ret = fd->inode->parent_sb->ops.write(fd, buffer, count);
+    ssize_t ret = fd->inode->ops->write(fd, buffer, count);
     fd->off += (off_t)ret;
 
     return ret;

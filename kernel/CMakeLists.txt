@@ -8,7 +8,7 @@ add_executable(kernel
     src/drivers/block/ata/ata.c
     src/drivers/block/ata/identify.c
 
-    src/block/drive.c
+    src/block/part.c
     src/block/gpt.c
     src/block/guid.c
 
@@ -39,6 +39,7 @@ add_executable(kernel
     src/fs/vfs.c
     src/fs/tarfs.c
     src/fs/devfs.c
+    src/fs/extfs.c
 
     src/sched/thread.c
     src/sched/yield.asm

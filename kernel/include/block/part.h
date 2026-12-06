@@ -1,6 +1,6 @@
 /**
- * @file        drive.h
- * @brief       Hard drive management header file
+ * @file        part.h
+ * @brief       Partition management header file
  *
  * @author      Elliot Laborieux
  * @copyright   Copyright (c) 2026 Ellicode
@@ -68,4 +68,7 @@ extern block_device_t *g_block_devices;
 extern partition_t *g_partitions;
 extern partition_t *g_root_partition;
 
-int drive_init();
+int part_read(partition_t *part, lba_t lba, size_t count, char *buf, uint16_t flags);
+int part_write(partition_t *part, lba_t lba, size_t count, const char *buf, uint16_t flags);
+
+int part_init();

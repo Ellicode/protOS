@@ -8,7 +8,7 @@
 
 #pragma once
 #include <stdint.h>
-#include "block/drive.h"
+#include "block/part.h"
 #include "utils/queue.h"
 
 enum {

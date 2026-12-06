@@ -9,7 +9,7 @@
 #include <string.h>
 #include "debug/logger.h"
 #include "drivers/block/ata/ata.h"
-#include "block/drive.h"
+#include "block/part.h"
 #include "utils/io.h"
 #include "utils/ll.h"
 
@@ -115,6 +115,8 @@ int ata_identify(unsigned char channel, unsigned char drive) {
     uint16_t *identify_buf = kalloc(512);
     if (identify_buf == NULL) { return ENOMEM; }
     ata_transfer_data(io, ATA_REQUEST_READ, identify_buf, 256);
+
+    kdebug("Found drive in channel %d, drive %d", channel, drive);
 
     return ata_register_drive(channel, drive, identify_buf);
 }

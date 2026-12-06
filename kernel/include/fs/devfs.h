@@ -13,7 +13,6 @@ typedef struct devfs_node_t {
     char                *name;
 
     inode_t             inode;
-    const file_ops_t    *ops;
     void                *data;
 
     struct devfs_node_t *parent;
@@ -26,4 +25,4 @@ extern devfs_node_t *g_devfs_root;
 
 superblock_t *devfs_init();
 
-devfs_node_t *devfs_create_node(devfs_node_t *parent, char *name, const file_ops_t *ops);
+devfs_node_t *devfs_create_node(devfs_node_t *parent, char *name, const inode_ops_t *ops);
