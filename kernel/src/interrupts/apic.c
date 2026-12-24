@@ -19,13 +19,14 @@
 #include "drivers/pit.h"
 #include "boot.h"
 #include "panic.h"
+#include "utils/align.h"
 
 static madt_header_t *madt_fetch() {
     rsdp_descriptor_v1_t *rsdp = g_boot_info.rsdp;
     if (rsdp->revision == 2) {
         rsdp_descriptor_v2_t *rsdp_v2 = g_boot_info.rsdp;
 
-        xsdt_header_t *xsdt = (xsdt_header_t *)(rsdp_v2->xsdt_address + g_boot_info.hhdm);
+        xsdt_header_t *xsdt = (xsdt_header_t *)ALIGN_UP(rsdp_v2->xsdt_address + g_boot_info.hhdm, 8);
         if (!xsdt) {
             kerror("XSDT not found");
             return NULL;
@@ -39,7 +40,7 @@ static madt_header_t *madt_fetch() {
             }
         }
     } else if (rsdp->revision == 0) {
-        rsdt_header_t *rsdt = (rsdt_header_t *)(rsdp->rsdt_address + g_boot_info.hhdm);
+        rsdt_header_t *rsdt = (rsdt_header_t *)ALIGN_UP(rsdp->rsdt_address + g_boot_info.hhdm, 4);
         if (!rsdt) {
             kerror("RSDT not found");
             return NULL;

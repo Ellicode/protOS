@@ -38,8 +38,8 @@ typedef struct inode_ops_t {
     int (*lookup) (inode_t *parent, const char *name, inode_t **out);
 
     int (*seek) (file_descriptor_t *fd, const void *off, size_t count, int whence);
-    ssize_t (*read) (file_descriptor_t *fd, void *buffer, size_t count);
-    ssize_t (*write) (file_descriptor_t *fd, const void *buffer, size_t count);
+    ssize_t (*read) (file_descriptor_t *fd, void *buffer, size_t count, off_t offset);
+    ssize_t (*write) (file_descriptor_t *fd, const void *buffer, size_t count, off_t offset);
 } inode_ops_t;
 
 typedef struct inode_t {
@@ -52,7 +52,8 @@ typedef struct inode_t {
     uid_t               uid;
     gid_t               gid;
 
-    inode_ops_t          *ops;
+    const inode_ops_t          *ops;
+    
     struct superblock_t *parent_sb;
     struct superblock_t *child_sb;
 

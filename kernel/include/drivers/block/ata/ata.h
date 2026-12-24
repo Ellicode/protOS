@@ -7,6 +7,7 @@
 */
 
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 #include "block/part.h"
 #include "utils/queue.h"
@@ -86,7 +87,7 @@ typedef struct ata_drive_t {
     unsigned char channel;
     unsigned char drive;
 
-    unsigned char is_lba48_supported;
+    bool is_lba48_supported;
 } ata_drive_t;
 
 typedef struct ata_request_t {

@@ -138,6 +138,8 @@ void print_char(char c) {
                 cursor_row++;
             }
             break;
+        case '\r':
+            break;
         default:
             draw_char(&g_boot_info.framebuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg, flags);
             draw_char(console_backbuffer, c, cursor_col * FONT_WIDTH, cursor_row * FONT_HEIGHT, current_fg, current_bg, flags);

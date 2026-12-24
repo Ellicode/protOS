@@ -17,7 +17,7 @@
 
 static int tty_next_id = 0;
 
-static ssize_t tty_write(file_descriptor_t *fd, const void *buffer, size_t count) {
+static ssize_t tty_write(file_descriptor_t *fd, const void *buffer, size_t count, off_t offset) {
     if (buffer == NULL) { return -1; }
     devfs_node_t *node = fd->inode->data;
     tty_t *tty = node->data;

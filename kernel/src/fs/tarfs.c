@@ -18,7 +18,6 @@
 
 superblock_t *g_tarfs_sb;
 tarfs_node_t *g_tarfs_root;
-inode_ops_t *g_tarfs_ops;
 
 mode_t us_types[] = {
     [USTAR_NORMAL_ALT]      = S_IFREG,
@@ -49,7 +48,7 @@ static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
     return 0;
 }
 
-static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
+static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
     if (buffer == NULL) { return -1; }
 
     tarfs_node_t *node = fd->inode->data;
@@ -64,6 +63,11 @@ static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count) {
 
     return (ssize_t)to_read;
 }
+
+const inode_ops_t tarfs_ops = {
+    .lookup = tarfs_lookup,
+    .read   = tarfs_read,
+};
 
 static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, ustar_node_t *us_node) {
     tarfs_node_t *existing = tarfs_find_child(parent, name);
@@ -82,14 +86,12 @@ static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, u
     node->inode.data        = node;
     node->inode.parent_sb   = g_tarfs_sb;
     node->inode.id          = ++g_curr_ino;
-    node->inode.ops         = g_tarfs_ops;
+    node->inode.ops         = &tarfs_ops;
 
     node->next = parent->child;
     parent->child = node;
     return node;
 }
-
-
 
 static tarfs_node_t *tarfs_map_path(tarfs_node_t *root, ustar_node_t *header) {
     tarfs_node_t *current = root;
@@ -140,6 +142,7 @@ superblock_t *tarfs_init() {
     g_tarfs_root->inode.type        = S_IFDIR;
     g_tarfs_root->inode.data        = g_tarfs_root;
     g_tarfs_root->inode.id          = ++g_curr_ino;
+    g_tarfs_root->inode.ops         = &tarfs_ops;
 
     g_tarfs_sb = kalloc(sizeof(superblock_t));
     if (g_tarfs_sb == NULL) {
@@ -149,16 +152,7 @@ superblock_t *tarfs_init() {
     g_tarfs_sb->fs_name             = "TARFS";
     g_tarfs_sb->root                = &g_tarfs_root->inode;
 
-    g_tarfs_ops = kalloc(sizeof(inode_ops_t));
-    if (g_tarfs_ops == NULL) {
-        kfree(g_tarfs_sb);
-        kfree(g_tarfs_root);
-        return NULL;
-    }
-    g_tarfs_ops->lookup             = tarfs_lookup; 
-    g_tarfs_ops->read               = tarfs_read; 
 
-    g_tarfs_root->inode.ops         = g_tarfs_ops;
     g_tarfs_root->inode.parent_sb   = g_tarfs_sb;
 
     boot_module_t initrd = g_boot_info.modules.entries[0];

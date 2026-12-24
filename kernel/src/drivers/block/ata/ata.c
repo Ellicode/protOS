@@ -185,7 +185,7 @@ static int ata_execute_request(ata_request_t *request) {
 static int ata_submit(ata_channel_t *channel, ata_request_t *request) {
     if (channel == NULL || request == NULL) { return EINVAL; }
 
-    kdebug("request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
+    kdebug("\e[2m(ata) request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }\e[0m", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
 
     if (request->poll) {
         request->status = ata_execute_request(request);
@@ -249,7 +249,10 @@ static int ata_request(struct block_device_t *dev, lba_t lba, size_t count, void
     ata_channel_t *chan = &channels[drive->channel];
 
     ata_request_t *request = kalloc(sizeof(ata_request_t));
-    if (request == NULL) { return ENOMEM; }
+    if (request == NULL) { 
+        return ENOMEM; 
+    }
+    
     request->sector_count = count;
     request->buffer = buffer;
     request->drive = drive;
@@ -266,7 +269,7 @@ static int ata_request(struct block_device_t *dev, lba_t lba, size_t count, void
     int res = request->status;
     kfree(request);
 
-    kdebug("request complete { status=%d }", res);
+    kdebug("\e[2m(ata) request complete { status=%d }\e[0m", res);
 
     return res;
 }

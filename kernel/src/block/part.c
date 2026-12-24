@@ -73,6 +73,6 @@ int part_init() {
         kerror("No root partition found.");
         return ENODEV;
     }
-    extfs_init(g_root_partition);
+
     return 0;
 }

@@ -25,6 +25,6 @@
 - [ ] Pipes
 - [ ] Symlinks
 - [ ] /dev/zero, /dev/fb0 and /dev/urandom
-- [ ] brk/sbrk
-- [ ] Userspace heap
+- [ ] brk/sbrk |
+- [ ] Userspace heap |
 - [ ] Better error messages

@@ -21,7 +21,7 @@ enum {
     USTAR_PIPE          = '6',
 };
 
-typedef struct __attribute__((packed)) {
+typedef struct ustar_node_t {
     char    file_name[100];
     char    mode[8];
     char    owner_id[8];
@@ -39,7 +39,7 @@ typedef struct __attribute__((packed)) {
     char    dev_minor[8];
     char    filename_prefix[155];
     char    reserved[12];
-} ustar_node_t;
+} __attribute__((packed)) ustar_node_t;
 
 typedef struct tarfs_node_t {
     char                name[100];

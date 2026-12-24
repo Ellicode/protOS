@@ -13,6 +13,7 @@
 #include "fs/vfs.h"
 #include "fs/tarfs.h"
 #include "fs/devfs.h"
+#include "fs/extfs.h"
 #include "debug/logger.h"
 #include "std/string.h"
 
@@ -102,7 +103,7 @@ ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
         return -1;
     }
 
-    ssize_t ret = fd->inode->ops->read(fd, buffer, count);
+    ssize_t ret = fd->inode->ops->read(fd, buffer, count, fd->off);
     fd->off += (off_t)ret;
 
     return ret;
@@ -127,7 +128,7 @@ ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
         return -1;
     }
 
-    ssize_t ret = fd->inode->ops->write(fd, buffer, count);
+    ssize_t ret = fd->inode->ops->write(fd, buffer, count, fd->off);
     fd->off += (off_t)ret;
 
     return ret;
@@ -150,9 +151,24 @@ void vfs_mount(superblock_t *sb, const char *path) {
 
 int vfs_init() {
     superblock_t *tarfs = tarfs_init();
+    if (tarfs == NULL) {
+        kerror("Could not mount tarfs.");
+        return ENODEV;
+    }
     vfs_mount(tarfs, "/");
 
+    superblock_t *rootfs = extfs_init(g_root_partition);
+    if (rootfs == NULL) {
+        kerror("Could not mount root filesystem.");
+        return ENODEV;
+    }
+    vfs_mount(rootfs, "/mnt/");
+
     superblock_t *devfs = devfs_init();
+    if (devfs == NULL) {
+        kerror("Could not mount devfs.");
+        return ENODEV;
+    }
     vfs_mount(devfs, "/dev/");
 
     return 0;
