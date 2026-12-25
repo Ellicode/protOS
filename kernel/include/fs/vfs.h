@@ -56,7 +56,6 @@ typedef struct inode_t {
     const inode_ops_t          *ops;
     
     struct superblock_t *parent_sb;
-    struct superblock_t *child_sb;
 
     void                *data;
 } inode_t;
@@ -70,7 +69,16 @@ typedef struct superblock_t {
     void            *data;
 } superblock_t;
 
-extern ino_t g_curr_ino;
+typedef struct mount_t {
+    superblock_t    *parent_sb;
+    ino_t            mount_point;
+
+    superblock_t    *child_sb;
+
+    struct mount_t  *next;
+    struct mount_t  *prev;
+} mount_t;
+
 extern superblock_t *g_rootfs;
 
 int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t **fd);

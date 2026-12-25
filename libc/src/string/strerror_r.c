@@ -20,6 +20,7 @@ static char *errmsgs[] = {
     [ETIMEDOUT] = "Connection timed out.",
     [EIO]       = "I/O error.",
     [ENODEV]    = "No such device.",
+    [ENOTDIR]   = "Not a directory.",
 };
 
 int strerror_r(int errnum, char *strerrbuf, size_t buflen) {

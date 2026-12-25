@@ -17,6 +17,8 @@
 superblock_t *g_devfs_sb;
 devfs_node_t *g_devfs_root;
 
+ino_t devfs_curr_ino = 0;
+
 static devfs_node_t *devfs_find_child(devfs_node_t *parent, const char *name) {
     if (strcmp(name, "..") == 0) { return parent->parent; }
 
@@ -45,7 +47,7 @@ devfs_node_t *devfs_create_node(devfs_node_t *parent, char *name, const inode_op
     node->inode.size        = 0;
     node->inode.data        = node;
     node->inode.parent_sb   = g_devfs_sb;
-    node->inode.id          = ++g_curr_ino;
+    node->inode.id          = ++devfs_curr_ino;
     node->inode.ops         = ops;
 
     node->next              = parent->child;
@@ -78,7 +80,7 @@ superblock_t *devfs_init() {
     if (g_devfs_root == NULL) { return NULL; }
     g_devfs_root->inode.type        = S_IFDIR;
     g_devfs_root->inode.data        = g_devfs_root;
-    g_devfs_root->inode.id          = ++g_curr_ino;
+    g_devfs_root->inode.id          = ++devfs_curr_ino;
     g_devfs_root->inode.ops         = &root_ops;
 
     g_devfs_sb = kalloc(sizeof(superblock_t));

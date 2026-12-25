@@ -16,9 +16,11 @@
 #include "fs/extfs.h"
 #include "debug/logger.h"
 #include "std/string.h"
+#include "utils/ll.h"
+#include "mem/pmm.h"
 
-ino_t g_curr_ino = 0;
 superblock_t *g_rootfs = NULL;
+mount_t *g_mounts = NULL;
 
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (parent == NULL || path == NULL) { return NULL; }
@@ -62,7 +64,16 @@ static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
         char *next = strtok_r(NULL, "/", &saveptr);
         current = vfs_lookup(current, component);
         if (current == NULL) { break; }
-        if (current->child_sb != NULL) { current = current->child_sb->root; }
+
+        mount_t *mount = g_mounts;
+        while (mount != NULL) {
+            if (mount->parent_sb == current->parent_sb && mount->mount_point == current->id) {
+                current = mount->child_sb->root;
+                break;
+            }
+
+            mount = mount->next;
+        }
 
         component = next;
     }
@@ -87,20 +98,20 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
 
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     if (buffer == NULL) {
-        kdebug("Invalid buffer");
-        return -1;
+        kwarn("Invalid buffer");
+        return -EINVAL;
     }
     if (fd == NULL || fd->inode == NULL) {
-        kdebug("Invalid file descriptor");
-        return -1;
+        kwarn("Invalid file descriptor");
+        return -EINVAL;
     }
     if (fd->inode->ops == NULL || fd->inode->ops->read == NULL) {
-        kdebug("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
-        return -1;
+        kwarn("Filesystem \"%s\" does not support READ", fd->inode->parent_sb->fs_name);
+        return -EIO;
     }
     if (!(fd->flags & O_RDONLY)) {
-        kdebug("Missing O_RDONLY flag", fd->inode->parent_sb->fs_name);
-        return -1;
+        kwarn("Missing O_RDONLY flag", fd->inode->parent_sb->fs_name);
+        return -EACCES;
     }
 
     ssize_t ret = fd->inode->ops->read(fd, buffer, count, fd->off);
@@ -112,20 +123,20 @@ ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
 
 ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
     if (buffer == NULL) {
-        kdebug("Invalid buffer");
-        return -1;
+        kwarn("Invalid buffer");
+        return -EINVAL;
     }
     if (fd == NULL || fd->inode == NULL) {
-        kdebug("Invalid file descriptor");
-        return -1;
+        kwarn("Invalid file descriptor");
+        return -EINVAL;
     }
     if (fd->inode->ops == NULL || fd->inode->ops->write == NULL) {
         kwarn("Filesystem \"%s\" does not support WRITE", fd->inode->parent_sb->fs_name);
-        return -1;
+        return -EIO;
     }
     if (!(fd->flags & O_WRONLY)) {
         kwarn("Missing O_WRONLY flag", fd->inode->parent_sb->fs_name);
-        return -1;
+        return -EACCES;
     }
 
     ssize_t ret = fd->inode->ops->write(fd, buffer, count, fd->off);
@@ -134,42 +145,69 @@ ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
     return ret;
 }
 
-void vfs_mount(superblock_t *sb, const char *path) {
-    if (sb == NULL || path == NULL) { return; }
+int vfs_mount(superblock_t *sb, const char *path) {
+    if (sb == NULL || path == NULL) { return EINVAL; }
     if (strcmp(path, "/") != 0) {
         inode_t *mp = vfs_resolve_path(g_rootfs->root, path);
         if (mp == NULL) { 
-            kerror("Could not mount FS: %s", strerror(ENOENT));
-            return;
+            return ENOENT;
         }
-        mp->child_sb = sb;
+        if (mp->type != S_IFDIR) {
+            return ENOTDIR;
+        }
+
+        mount_t *mount = kalloc(sizeof(mount_t));
+        if (mount == NULL) {
+            kfree(mp);
+            return ENOMEM;
+        }
+        mount->child_sb = sb;
+        mount->mount_point = mp->id;
+        mount->parent_sb = mp->parent_sb;
+
+        LL_APPEND(mount, g_mounts);
     } else {
         g_rootfs = sb;
     }
     ksuccess("Mounted \"%s\" filesystem at \"%s\".", sb->fs_name, path);
+    return 0;
 }
 
 int vfs_init() {
-    superblock_t *tarfs = tarfs_init();
-    if (tarfs == NULL) {
-        kerror("Could not mount tarfs.");
-        return ENODEV;
-    }
-    vfs_mount(tarfs, "/");
+    int err = 0;
+
+    // superblock_t *tarfs = tarfs_init();
+    // if (tarfs == NULL) {
+    //     kerror("Could not mount tarfs.");
+    //     return ENODEV;
+    // }
+    // err = vfs_mount(tarfs, "/");
+    // if (err != 0) {
+    //     kerror("Could not mount tarfs: %s", strerror(err));
+    //     return err;
+    // }
 
     superblock_t *rootfs = extfs_init(g_root_partition);
     if (rootfs == NULL) {
         kerror("Could not mount root filesystem.");
         return ENODEV;
     }
-    vfs_mount(rootfs, "/mnt/");
+    err = vfs_mount(rootfs, "/");
+    if (err != 0) {
+        kerror("Could not mount root filesystem: %s", strerror(err));
+        return err;
+    }
 
     superblock_t *devfs = devfs_init();
     if (devfs == NULL) {
         kerror("Could not mount devfs.");
         return ENODEV;
     }
-    vfs_mount(devfs, "/dev/");
+    err = vfs_mount(devfs, "/dev/");
+    if (err != 0) {
+        kerror("Could not mount devfs: %s", strerror(err));
+        return err;
+    }
 
     return 0;
 }

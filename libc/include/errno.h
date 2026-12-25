@@ -18,6 +18,7 @@ enum {
     ETIMEDOUT,
     EIO,
     ENODEV,
+    ENOTDIR,
 
     ERR_NUM,
 };

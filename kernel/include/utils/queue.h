@@ -38,7 +38,7 @@ static inline void wait_queue_wake_all(wait_queue_t *queue) {
     while (wrapper != NULL) {
         thread_wrapper_t *next = wrapper->next;
         wrapper->thread->state = THREAD_READY;
-        LL_UNLINK(queue->head, wrapper);
+        LL_UNLINK(wrapper, queue->head);
         kfree(wrapper);
         wrapper = next;
     }

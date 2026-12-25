@@ -67,8 +67,26 @@ int ata_wait_status(uint16_t io, uint8_t mask, uint8_t value) {
 static int ata_wait_irq(ata_channel_t *channel) {
     if (channel == NULL) { return EINVAL; }
 
-    int res = wait_queue_sleep(&channel->irq_wait, g_curr_thread);
-    if (res != 0) { return -res; }
+    thread_wrapper_t *wrapper = kalloc(sizeof(thread_wrapper_t));
+    if (wrapper == NULL) { return -ENOMEM; }
+
+    int irqs = ticketlock_lock(&channel->irq_wait.lock);
+    if (channel->irq_pending) {
+        channel->irq_pending = 0;
+        ticketlock_unlock(&channel->irq_wait.lock, irqs);
+        kfree(wrapper);
+    } else {
+        wrapper->thread = g_curr_thread;
+        LL_APPEND(wrapper, channel->irq_wait.head);
+        g_curr_thread->state = THREAD_BLOCKED;
+        ticketlock_unlock(&channel->irq_wait.lock, irqs);
+
+        sched_yield();
+
+        irqs = ticketlock_lock(&channel->irq_wait.lock);
+        channel->irq_pending = 0;
+        ticketlock_unlock(&channel->irq_wait.lock, irqs);
+    }
 
     if (channel->status & ATA_STAT_ERR) { return EIO; }
     if (channel->status & ATA_STAT_DF) { return EIO; }
@@ -112,9 +130,13 @@ void ata_handle_irq(unsigned char channel) {
 
     ata_channel_t *ch = &channels[channel];
     uint8_t status = inb(ch->io + ATA_REG_STATUS);
-    ch->status = status;
 
-    wait_queue_wake_all(&channels[channel].irq_wait);
+    int irqs = ticketlock_lock(&ch->irq_wait.lock);
+    ch->status = status;
+    ch->irq_pending = 1;
+    ticketlock_unlock(&ch->irq_wait.lock, irqs);
+
+    wait_queue_wake_all(&ch->irq_wait);
 }
 
 static int ata_execute_request(ata_request_t *request) {
@@ -127,13 +149,21 @@ static int ata_execute_request(ata_request_t *request) {
 
     ata_channel_t *chan = &channels[request->drive->channel];
 
-    int rc = ata_wait(chan, ATA_STAT_BSY, 0, request->poll);
+    int rc = ata_wait_status(chan->io, ATA_STAT_BSY, 0);
     if (rc != 0) { return rc; }
 
     if (request->drive->is_lba48_supported) {
         if (sector_count == 0 || sector_count > (UINT16_MAX + 1)) { return EINVAL; }
         if (request->lba > 0x0000FFFFFFFFFFFFULL) { return EINVAL; }
+    } else {
+        if (sector_count == 0 || sector_count > (UINT8_MAX + 1)) { return EINVAL; }
+        if (request->lba >= (1ULL << 28U)) { return EINVAL; }
+    }
 
+    int irqs = ticketlock_lock(&chan->irq_wait.lock);
+    chan->irq_pending = 0;
+
+    if (request->drive->is_lba48_supported) {
         outb(io + ATA_REG_SECTOR_COUNT, (uint8_t)(sector_count >> 8U));
         outb(io + ATA_REG_LBA0, (uint8_t)(request->lba >> 24U));
         outb(io + ATA_REG_LBA1, (uint8_t)(request->lba >> 32U));
@@ -146,9 +176,6 @@ static int ata_execute_request(ata_request_t *request) {
 
         outb(io + ATA_REG_CMD, request->operation == ATA_REQUEST_READ ? ATA_CMD_READ_SECT_EXT : ATA_CMD_WRITE_SECT_EXT);
     } else {
-        if (sector_count == 0 || sector_count > (UINT8_MAX + 1)) { return EINVAL; }
-        if (request->lba >= (1ULL << 28U)) { return EINVAL; }
-
         outb(io + ATA_REG_SECTOR_COUNT, (uint8_t)(sector_count == (UINT8_MAX + 1) ? 0 : sector_count));
         outb(io + ATA_REG_LBA0, (uint8_t)request->lba);
         outb(io + ATA_REG_LBA1, (uint8_t)(request->lba >> 8U));
@@ -156,6 +183,8 @@ static int ata_execute_request(ata_request_t *request) {
 
         outb(io + ATA_REG_CMD, request->operation == ATA_REQUEST_READ ? ATA_CMD_READ_SECT : ATA_CMD_WRITE_SECT);
     }
+
+    ticketlock_unlock(&chan->irq_wait.lock, irqs);
 
     uint16_t *buffer = request->buffer;
 
@@ -166,13 +195,13 @@ static int ata_execute_request(ata_request_t *request) {
         ata_transfer_data(io, request->operation, ptr, 256U);
     }
 
-    rc = ata_wait(chan, ATA_STAT_BSY, 0, request->poll);
+    rc = ata_wait_status(chan->io, ATA_STAT_BSY, 0);
     if (rc != 0) { return rc; }
 
     if (request->operation == ATA_REQUEST_WRITE) {
         outb(io + ATA_REG_CMD, ATA_CMD_CACHE_FLUSH);
 
-        rc = ata_wait(chan, ATA_STAT_BSY, 0, request->poll);
+        rc = ata_wait_status(chan->io, ATA_STAT_BSY, 0);
         if (rc != 0) { return rc; }
     }
 
@@ -185,7 +214,7 @@ static int ata_execute_request(ata_request_t *request) {
 static int ata_submit(ata_channel_t *channel, ata_request_t *request) {
     if (channel == NULL || request == NULL) { return EINVAL; }
 
-    kdebug("\e[2m(ata) request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }\e[0m", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
+    // kdebug("\e[2m(ata) request { sector_count=%d, buffer=%x, drive={ channel=%d, drive=%d, lba48=%d }, lba=%d, op=%d, poll=%d, status=%d }\e[0m", request->sector_count, request->buffer, request->drive->channel, request->drive->drive, request->drive->is_lba48_supported, request->lba, request->operation, request->poll, request->status);
 
     if (request->poll) {
         request->status = ata_execute_request(request);
@@ -211,7 +240,7 @@ static void ata_worker(uint64_t channel) {
 
         request->status = ata_execute_request(request);
         if (request->status != 0) {
-            kdebug("ATA %s request has resulted in an error: %s", request->operation == ATA_REQUEST_READ ? "READ" : "WRITE", strerror(request->status));
+            kwarn("ATA %s request has resulted in an error: %s", request->operation == ATA_REQUEST_READ ? "READ" : "WRITE", strerror(request->status));
         }
         wait_queue_wake_all(&request->queue);
     }
@@ -232,6 +261,7 @@ static void ata_init_channel(unsigned char channel) {
 
     chan->irq_wait.head     = NULL;
     chan->worker_wait.head  = NULL;
+    chan->irq_pending       = 0;
     ticketlock_init(&chan->irq_wait.lock);
     ticketlock_init(&chan->worker_wait.lock);
 }
@@ -269,7 +299,7 @@ static int ata_request(struct block_device_t *dev, lba_t lba, size_t count, void
     int res = request->status;
     kfree(request);
 
-    kdebug("\e[2m(ata) request complete { status=%d }\e[0m", res);
+    // kdebug("\e[2m(ata) request complete { status=%d }\e[0m", res);
 
     return res;
 }

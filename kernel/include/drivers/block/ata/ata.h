@@ -116,6 +116,7 @@ typedef struct ata_channel_t {
     wait_queue_t    worker_wait;
     ticketlock_t    lock;
     uint8_t         status;
+    unsigned char   irq_pending;
 
     ata_request_t   *requests;
 } ata_channel_t;

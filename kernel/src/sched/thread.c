@@ -59,11 +59,13 @@ void thread_destroy(thread_t *thread) {
 
     thread_count--;
     if (thread_count == 1) {
-        kdebug("No user threads remaining. ProtOS will now halt.");
+        kinfo("No user threads remaining. ProtOS will now halt.");
     }
 }
 
 isr_frame_t *sched_tick(isr_frame_t *ctx) {
+    if (g_curr_thread == NULL) { return ctx; }
+    
     if (g_curr_thread->ctx_owned) {
         kfree(g_curr_thread->ctx);
         g_curr_thread->ctx_owned = 0;

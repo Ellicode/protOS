@@ -1,3 +1,0 @@
-If you are reading this, ext2 finally works! YAYY
-
-Meow~~

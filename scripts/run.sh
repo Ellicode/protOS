@@ -2,21 +2,26 @@
 
 LOCAL_OVMF_CODE_PATH=".ovmf/OVMF_CODE.fd"
 REMOTE_OVMF_CODE_PATH="/usr/share/edk2/x64/OVMF_CODE.4m.fd"
-ALLOCATED_MEMORY=512M
+ALLOCATED_MEMORY=256M # Minimum: 115Mb
+ROOT_DIR=".root"
 
-QEMU='\033[0;35m'
-OVMF='\033[0;32m'
-RST='\033[0m'
+if mountpoint -q "$ROOT_DIR"; then
+    echo -e "\e[94mUnmounting $ROOT_DIR...\e[0m"
+    if ! sudo umount "$ROOT_DIR"; then
+        echo -e "\e[91mFailed to unmount $ROOT_DIR.\e[0m" >&2
+        exit 1
+    fi
+fi
 
 if [ -f "$LOCAL_OVMF_CODE_PATH" ]; then
-    echo -e "[${OVMF}ovmf${RST}]: OVMF detected."
+    echo -e "\e[94mOVMF detected.\e[0m"
 else
-    echo -e "[${OVMF}ovmf${RST}]: OVMF not found."
-    read -p "[${OVMF}ovmf${RST}]: Do you wish to move automatically $REMOTE_OVMF_CODE_PATH to the '.ovmf' directory? (y/n): " yn
+    echo -e "\e[94mOVMF not found.\e[0m"
+    read -p "\e[93mDo you wish to move automatically $REMOTE_OVMF_CODE_PATH to the '.ovmf' directory? (y/n): \e[0m" yn
     case $yn in
         [Yy]* ) mkdir -p .ovmf && cp "$REMOTE_OVMF_CODE_PATH" "$LOCAL_OVMF_CODE_PATH"; 
-                echo -e "[${OVMF}ovmf${RST}]: Moved successfully.";;
-        * ) echo -e "[${OVMF}ovmf${RST}]: Cancelled."; exit;;
+                echo -e "\e[94mMoved successfully.\e[0m";;
+        * ) echo -e "\e[94mCancelled.\e[0m"; exit;;
     esac
 fi
 
@@ -32,7 +37,7 @@ for arg in "$@"; do
     fi
 done
 
-echo -e "[${QEMU}qemu${RST}]: Launching qemu..."
+echo -e "\e[94mLaunching qemu...\e[0m"
 
 case $1 in
     iso )   

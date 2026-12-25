@@ -5,11 +5,13 @@
 - [x] ATA driver
 - [x] GPT parsing
 - [ ] Ext2 filesystem
+    - [x] Read
+    - [ ] Write
 
 ### Coming soon
 
 - [ ] Cleanup VFS
-- [ ] Use bools
+- [x] Use bools
 - [ ] Improve comments
 
 ### Scheduled

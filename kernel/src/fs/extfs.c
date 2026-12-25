@@ -13,6 +13,7 @@
 #include "debug/logger.h"
 #include "block/part.h"
 #include "utils/align.h"
+#include "sched/thread.h"
 
 inode_ops_t extfs_ops = {};
 
@@ -115,13 +116,15 @@ static int extfs_read_blocks(superblock_t *sb, uint64_t block, size_t count, cha
 
     uint64_t sectors = (offset + (count * (uint64_t)block_size) + sector_size - 1) / sector_size;
 
+    uint16_t flags = (g_curr_thread != NULL && g_curr_thread->proc != NULL) ? 0 : D_POLL;
+
     if (lba + sectors >
         sb->part->end_lba - sb->part->start_lba + 1) {
         return EINVAL;
     }
 
     if (offset == 0 && count * (uint64_t)meta->block_size % sector_size == 0) {
-        return part_read(sb->part, lba, sectors, buffer, D_POLL);
+        return part_read(sb->part, lba, sectors, buffer, flags);
     }
 
     void *tmp = kalloc(sectors * sector_size);
@@ -129,7 +132,7 @@ static int extfs_read_blocks(superblock_t *sb, uint64_t block, size_t count, cha
         return ENOMEM;
     }
 
-    int res = part_read(sb->part, lba, sectors, tmp, D_POLL);
+    int res = part_read(sb->part, lba, sectors, tmp, flags);
     if (res != 0) {
         kfree(tmp);
         return res;
@@ -171,8 +174,6 @@ static int extfs_parse_inode(superblock_t *sb, uint32_t ino, ext_inode_t *out) {
     uint64_t index = (ino - 1) % meta->inodes_per_group;
 
     if (group_id >= meta->group_count) { return EINVAL; }
-
-    kdebug("group_id=%d, index=%d", group_id, index);
 
     ext_group_t group = meta->bgdt[group_id];
 
@@ -339,11 +340,11 @@ static int dentry_map_type(uint32_t type) {
 
 static int lookup_cb(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx) {
     char local_name[256];
-    strncpy(local_name, dentry->name, 256);
 
-    kdebug("%s", local_name);
-    
     if (ctx.name == NULL || ctx.out == NULL) { return EINVAL; }
+
+    memcpy(local_name, dentry->name, dentry->name_length);
+    local_name[dentry->name_length] = '\0';
 
     if (strcmp(ctx.name, local_name) != 0) { return 0; } // Skip if not found
 
@@ -369,6 +370,7 @@ static int lookup_cb(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx) {
     inode->gid          = ext_inode->gid;
     inode->uid          = ext_inode->uid;
     inode->ops          = &extfs_ops;
+    inode->size         = ext_inode->size;
 
     *ctx.out = inode;
 
@@ -410,13 +412,14 @@ static int extfs_lookup(inode_t *parent, const char *name, inode_t **out) {
         return 0; 
     }
 
-    if (parse_res != 0) {
-        kerror("Could not parse directory: %s (%d)", strerror(parse_res), parse_res);
+    if (parse_res == 0) {
         kfree(tmp);
-        return res;
+        return ENOENT;
     }
 
-    return 0;
+    kerror("Could not parse directory: %s (%d)", strerror(parse_res), parse_res);
+    kfree(tmp);
+    return res;
 }
 
 static ssize_t extfs_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
@@ -443,7 +446,7 @@ superblock_t *extfs_init(partition_t *part) {
 
     int res = extfs_parse_superblock(part, meta);
     if (res != 0) {
-        kdebug("Couldn't parse EXT superblock: %s (%d)", strerror(res), res);
+        kerror("Couldn't parse EXT superblock: %s (%d)", strerror(res), res);
         goto error;
     }
 
@@ -464,7 +467,7 @@ superblock_t *extfs_init(partition_t *part) {
     uint64_t addr = meta->block_size == 1024 ? 2 : 1;
     int bgdt_res = extfs_read_blocks(sb, addr, 1, (char *)meta->bgdt);
     if (bgdt_res != 0) {
-        kdebug("Couldn't parse EXT block group descriptor table: %s (%d)", strerror(res), res);
+        kerror("Couldn't parse EXT block group descriptor table: %s (%d)", strerror(bgdt_res), bgdt_res);
         goto error;
     }
 
@@ -489,6 +492,7 @@ superblock_t *extfs_init(partition_t *part) {
     sb->root->gid       = root_inode->gid;
     sb->root->uid       = root_inode->uid;
     sb->root->ops       = &extfs_ops;
+    sb->root->size      = root_inode->size;
     
     return sb;
 

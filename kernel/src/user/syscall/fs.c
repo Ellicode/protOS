@@ -36,6 +36,6 @@ ssize_t sys_read(int fd, void *buffer, size_t count) {
     if (!user_ptr_validate(buffer, strlen(buffer))) { return EINVAL; }
 
     process_t *proc = g_curr_thread->proc;
-    if (fd > proc->next_fd) { return -1; }
+    if (fd < 0 || fd >= proc->next_fd) { return -1; }
     return kread(proc->fds[fd], buffer, count);
 }

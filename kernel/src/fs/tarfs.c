@@ -19,6 +19,8 @@
 superblock_t *g_tarfs_sb;
 tarfs_node_t *g_tarfs_root;
 
+ino_t tarfs_curr_ino = 0;
+
 mode_t us_types[] = {
     [USTAR_NORMAL_ALT]      = S_IFREG,
     [USTAR_NORMAL]          = S_IFREG,
@@ -85,7 +87,7 @@ static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, u
     node->inode.size        = parsed_size + 1;
     node->inode.data        = node;
     node->inode.parent_sb   = g_tarfs_sb;
-    node->inode.id          = ++g_curr_ino;
+    node->inode.id          = ++tarfs_curr_ino;
     node->inode.ops         = &tarfs_ops;
 
     node->next = parent->child;
@@ -141,7 +143,7 @@ superblock_t *tarfs_init() {
     if (g_tarfs_root == NULL) { return NULL; }
     g_tarfs_root->inode.type        = S_IFDIR;
     g_tarfs_root->inode.data        = g_tarfs_root;
-    g_tarfs_root->inode.id          = ++g_curr_ino;
+    g_tarfs_root->inode.id          = ++tarfs_curr_ino;
     g_tarfs_root->inode.ops         = &tarfs_ops;
 
     g_tarfs_sb = kalloc(sizeof(superblock_t));
