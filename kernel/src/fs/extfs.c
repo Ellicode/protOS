@@ -12,6 +12,9 @@
 #include "mem/heap.h"
 #include "debug/logger.h"
 #include "block/part.h"
+#include "utils/align.h"
+
+inode_ops_t extfs_ops = {};
 
 static int extfs_parse_superblock(partition_t *part, ext_meta_t *meta) {
     if (part == NULL) { return EINVAL; }
@@ -138,8 +141,9 @@ static int extfs_read_blocks(superblock_t *sb, uint64_t block, size_t count, cha
     return 0;
 }
 
-static int extfs_parse_directory(void *buffer, size_t count, ext2_dir_callback_t cb) {
+static int extfs_parse_directory(void *buffer, size_t count, ext_dir_callback_t cb, ext_dir_callback_ctx_t ctx) {
     if (buffer == NULL || count == 0 || cb == NULL) { return EINVAL; }
+    
 
     off_t offset = 0;
     while (offset < count) {
@@ -147,7 +151,7 @@ static int extfs_parse_directory(void *buffer, size_t count, ext2_dir_callback_t
         
         if (dentry == NULL || dentry->inode == 0 || dentry->size == 0 || dentry->name_length == 0) { break; }
 
-        int res = cb(dentry);
+        int res = cb(dentry, ctx);
         if (res != 0) { return res; }
 
         offset += dentry->size;
@@ -200,44 +204,235 @@ static int extfs_parse_inode(superblock_t *sb, uint32_t ino, ext_inode_t *out) {
     return 0;
 }
 
-static ssize_t extfs_read_inode(superblock_t *sb, ext_inode_t *inode, void *buffer, size_t count) {
-    if (buffer == NULL || inode == NULL) { return -EINVAL; }
+static int extfs_read_indirect(superblock_t *sb, uint32_t pointer, uint64_t index, uint32_t depth, uint32_t *out) {
     ext_meta_t *meta = sb->data;
+    uint64_t pointers = meta->block_size / sizeof(uint32_t);
 
-    size_t blocks_read = 0;
+    if (depth == 0) { return EINVAL; }
 
-    // TODO: Make it use count and use the singly, doubly, and triply block pointers.
-
-    for (int i = 0; i < 12; i++) {
-        uint64_t addr = inode->blocks[i];
-        if (i * meta->block_size >= inode->size_low) { break; }
-
-        char *out = buffer + (blocks_read * meta->block_size);
-
-        kdebug("block %d -> address %d", i, inode->blocks[i]);
-        int res = extfs_read_blocks(sb, addr, 1, out);
-        if (res != 0) { return res; }
-        
-        blocks_read++;
+    if (pointer == 0) {
+        *out = 0;
+        return 0;
     }
 
-    kdebug("block pointers: single=%d, double=%d, triple=%d", inode->single_ibp, inode->double_ibp, inode->triple_ibp);
+    uint64_t max_index = index;
+    for (uint32_t i = 1; i < depth; i++) {
+        max_index /= pointers;
+    }
+    if (max_index >= pointers) { return EINVAL; }
 
-    return (ssize_t)(blocks_read * meta->block_size);
+    uint32_t *table = kalloc(meta->block_size);
+    if (table == NULL) { return ENOMEM; }
+
+    int res = extfs_read_blocks(sb, pointer, 1, (char *)table);
+    if (res != 0) {
+        kfree(table);
+        return res;
+    }
+
+    if (depth == 1) {
+        *out = table[index];
+        kfree(table);
+        return 0;
+    }
+
+    uint64_t next_index = index / pointers;
+    uint64_t remainder = index % pointers;
+    uint32_t next_pointer = table[next_index];
+    kfree(table);
+
+    return extfs_read_indirect(sb, next_pointer, remainder, depth - 1, out);
+}
+
+static int extfs_resolve_block(superblock_t *sb, ext_inode_t *inode, uint64_t block, uint32_t *out) {
+    ext_meta_t *meta = sb->data;
+    uint64_t pointers = meta->block_size / sizeof(uint32_t);
+
+    if (block < 12) {
+        *out = inode->blocks[block];
+        return 0;
+    }
+
+    block -= 12;
+    if (block < pointers) {
+        return extfs_read_indirect(sb, inode->single_ibp, block, 1, out);
+    }
+
+    block -= pointers;
+    if (block < pointers * pointers) {
+        return extfs_read_indirect(sb, inode->double_ibp, block, 2, out);
+    }
+
+    block -= pointers * pointers;
+    if (block / pointers / pointers < pointers) {
+        return extfs_read_indirect(sb, inode->triple_ibp, block, 3, out);
+    }
+
+    return EINVAL;
+}
+
+static ssize_t extfs_read_inode(superblock_t *sb, ext_inode_t *inode, void *buffer, size_t count, off_t offset) {
+    if (sb == NULL || inode == NULL || (buffer == NULL && count != 0)) { return -EINVAL; }
+    if (count == 0) { return 0; }
+    if (offset < 0) { return -EINVAL; }
+
+    ext_meta_t *meta = sb->data;
+    if (meta == NULL || meta->block_size == 0 || meta->block_size % sizeof(uint32_t) != 0) {
+        return -EINVAL;
+    }
+
+    uint64_t file_offset = (uint64_t)offset;
+    if (file_offset >= inode->size) { return 0; }
+
+    uint64_t remaining = inode->size - file_offset;
+    if (count > remaining) { count = (size_t)remaining; }
+
+    char *block_buffer = kalloc(meta->block_size);
+    if (block_buffer == NULL) { return -ENOMEM; }
+
+    size_t bytes_read = 0;
+    while (bytes_read < count) {
+        uint64_t position = file_offset + bytes_read;
+        uint64_t block = position / meta->block_size;
+        size_t block_offset = position % meta->block_size;
+        size_t chunk = meta->block_size - block_offset;
+        if (chunk > count - bytes_read) { chunk = count - bytes_read; }
+
+        uint32_t addr = 0;
+        int res = extfs_resolve_block(sb, inode, block, &addr);
+        if (res != 0) {
+            kfree(block_buffer);
+            return -res;
+        }
+
+        if (addr == 0) {
+            memset(buffer + bytes_read, 0, chunk);
+        } else {
+            res = extfs_read_blocks(sb, addr, 1, block_buffer);
+            if (res != 0) {
+                kfree(block_buffer);
+                return -res;
+            }
+            memcpy(buffer + bytes_read, block_buffer + block_offset, chunk);
+        }
+
+        bytes_read += chunk;
+    }
+
+    kfree(block_buffer);
+    return (ssize_t)bytes_read;
+}
+
+static int dentry_map_type(uint32_t type) {
+    switch (type) {
+        case EXT_FT_REG_FILE: return S_IFREG;
+        case EXT_FT_DIR: return S_IFDIR;
+        case EXT_FT_CHRDEV: return S_IFCHR;
+        case EXT_FT_BLKDEV: return S_IFBLK;
+        case EXT_FT_FIFO: return S_IFIFO;
+        case EXT_FT_SOCK: return S_IFSOCK;
+        case EXT_FT_SYMLINK: return S_IFLNK;
+        default:
+            return S_IFUNKNOWN;
+    }
+}
+
+static int lookup_cb(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx) {
+    char local_name[256];
+    strncpy(local_name, dentry->name, 256);
+
+    kdebug("%s", local_name);
+    
+    if (ctx.name == NULL || ctx.out == NULL) { return EINVAL; }
+
+    if (strcmp(ctx.name, local_name) != 0) { return 0; } // Skip if not found
+
+    ext_inode_t *ext_inode = kalloc(sizeof(ext_inode_t));
+    if (ext_inode == NULL) { return ENOMEM; }
+
+    int res = extfs_parse_inode(ctx.sb, dentry->inode, ext_inode);
+    if (res != 0) {
+        kfree(ext_inode);
+        return res;
+    }
+
+    inode_t *inode = kalloc(sizeof(inode_t));
+    if (inode == NULL) {
+        kfree(ext_inode);
+        return res;
+    }
+
+    inode->id           = dentry->inode;
+    inode->parent_sb    = ctx.sb;
+    inode->type         = dentry_map_type(dentry->type);
+    inode->data         = ext_inode;
+    inode->gid          = ext_inode->gid;
+    inode->uid          = ext_inode->uid;
+    inode->ops          = &extfs_ops;
+
+    *ctx.out = inode;
+
+    return 1;
 }
 
 static int extfs_lookup(inode_t *parent, const char *name, inode_t **out) {
-    superblock_t *sb = parent->parent_sb;
-    ext_inode_t *inode = parent->data;
+    if (parent == NULL || name == NULL || out == NULL) { return EINVAL; }
 
-    
+    superblock_t *sb = parent->parent_sb;
+    if (sb == NULL) { return EINVAL; }
+
+    ext_meta_t *meta = sb->data;
+    if (meta == NULL) { return EINVAL; }
+
+    ext_inode_t *inode = parent->data;
+    if (inode == NULL) { return EINVAL; }
+    if (inode->size == 0) { return EINVAL; }
+
+    size_t size_aligned = ALIGN_UP(inode->size, meta->block_size);
+
+    void *tmp = kalloc(size_aligned);
+    if (tmp == NULL) { return ENOMEM; }
+
+    int res = extfs_read_inode(sb, inode, tmp, size_aligned, 0);
+    if (res < 0) {
+        kerror("Could not read inode: %s (%d)", strerror(-res), -res);
+        kfree(tmp);
+        return res;
+    }
+
+    int parse_res = extfs_parse_directory(tmp, size_aligned, lookup_cb, (ext_dir_callback_ctx_t) {
+        .sb = sb,
+        .name = name,
+        .out = out,
+    });
+
+    if (parse_res == 1) {
+        return 0; 
+    }
+
+    if (parse_res != 0) {
+        kerror("Could not parse directory: %s (%d)", strerror(parse_res), parse_res);
+        kfree(tmp);
+        return res;
+    }
+
+    return 0;
 }
 
-const inode_ops_t extfs_ops = {
-};
+static ssize_t extfs_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
+    if (fd == NULL || fd->inode == NULL) { return -EINVAL; }
+
+    ext_inode_t *inode = fd->inode->data;
+    if (inode == NULL) { return -EINVAL; }
+
+    return extfs_read_inode(fd->inode->parent_sb, inode, buffer, count, offset);
+}
 
 superblock_t *extfs_init(partition_t *part) {
     if (part == NULL) { return NULL; }
+
+    extfs_ops.lookup = extfs_lookup;
+    extfs_ops.read = extfs_read;
 
     superblock_t *sb = NULL;
     ext_inode_t *root_inode = NULL;

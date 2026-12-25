@@ -3,7 +3,7 @@
 #include <unistd.h>
 
 int main(int argc, char *argv[]) {
-    int fd = open("/hello.txt", O_RDONLY);
+    int fd = open("/mnt/hello.txt", O_RDONLY);
     if (fd < 0) {
         printf("Could not open file with error: %d", fd);
     }

@@ -15,6 +15,7 @@
 #define PATH_MAX        4096
 #define PATH_DELIM      '/'
 
+#define S_IFUNKNOWN (0000000)
 #define S_IFMT      (0170000) 
 #define S_IFSOCK    (0140000) // Socket
 #define S_IFLNK     (0120000) // Symbolic link

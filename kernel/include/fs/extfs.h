@@ -36,6 +36,7 @@ enum {
 
 #define EXT_ROOT_INO    2
 #define EXT_SIGNATURE   0xEF53
+#define EXT_SECTOR_SIZE 512
 
 typedef struct ext_superblock_t {
     uint32_t    inode_count;
@@ -87,7 +88,7 @@ typedef struct ext_superblock_t {
 typedef struct ext_inode_t {
     uint16_t    type;
     uint16_t    uid;
-    uint32_t    size_low;
+    uint32_t    size;
     uint32_t    accessed_time;
     uint32_t    created_time;
     uint32_t    modified_time;
@@ -141,6 +142,12 @@ typedef struct ext_meta_t {
     ext_group_t *bgdt;
 } ext_meta_t;
 
-typedef int (*ext2_dir_callback_t)(ext_dentry_t *dentry);
+typedef struct ext_dir_callback_ctx_t {
+    superblock_t    *sb;
+    const char      *name;
+    inode_t         **out;
+} ext_dir_callback_ctx_t;
+
+typedef int (*ext_dir_callback_t)(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx);
 
 superblock_t *extfs_init(partition_t *part);
