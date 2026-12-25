@@ -63,7 +63,7 @@ void kboot() {
     
     kinfo("Welcome to \e[1;96mProtOS\e[0m! Enjoy your stay :3");
     double boot_time_ms = ((double)g_lapic_timer_ticks / (double)LAPIC_TIMER_HZ) * 1000.0;
-    kdebug("Booted in %fms. Still faster than windows!", boot_time_ms);
+    kdebug("Booted in %.2fms. Still faster than windows!", boot_time_ms);
 
     char *argv[] = { "meow", "mrrp", "maow", "mraow", "nyaa" };
     char *envp[] = { "awawa" };

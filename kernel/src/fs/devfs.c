@@ -56,13 +56,13 @@ devfs_node_t *devfs_create_node(devfs_node_t *parent, char *name, const inode_op
     return node;
 }
 
-static ssize_t null_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
-    (void)fd; (void)buffer; (void)count; (void)offset;
+static ssize_t null_read(inode_t *inode, void *buffer, size_t count, off_t offset) {
+    (void)inode; (void)buffer; (void)count; (void)offset;
     return 0;
 }
 
-static ssize_t null_write(file_descriptor_t *fd, const void *buffer, size_t count, off_t offset) {
-    (void)fd; (void)buffer; (void)offset;
+static ssize_t null_write(inode_t *inode, const void *buffer, size_t count, off_t offset) {
+    (void)inode; (void)buffer; (void)offset;
     return (ssize_t)count;
 }
 
@@ -71,7 +71,7 @@ const inode_ops_t null_ops = {
     .write = null_write,
 };
 
-const inode_ops_t root_ops = {
+const sb_ops_t devfs_sb_ops = {
     .lookup = devfs_lookup,
 };
 
@@ -81,7 +81,6 @@ superblock_t *devfs_init() {
     g_devfs_root->inode.type        = S_IFDIR;
     g_devfs_root->inode.data        = g_devfs_root;
     g_devfs_root->inode.id          = ++devfs_curr_ino;
-    g_devfs_root->inode.ops         = &root_ops;
 
     g_devfs_sb = kalloc(sizeof(superblock_t));
     if (g_devfs_sb == NULL) {
@@ -90,6 +89,7 @@ superblock_t *devfs_init() {
     }
     g_devfs_sb->fs_name             = "DEVFS";
     g_devfs_sb->root                = &g_devfs_root->inode;
+    g_devfs_sb->ops                 = &devfs_sb_ops;
 
     g_devfs_root->inode.parent_sb   = g_devfs_sb;
 

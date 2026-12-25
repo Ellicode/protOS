@@ -36,12 +36,14 @@ typedef struct file_descriptor_t {
 } file_descriptor_t;
 
 typedef struct inode_ops_t {
-    int (*lookup) (inode_t *parent, const char *name, inode_t **out);
-
-    int (*seek) (file_descriptor_t *fd, const void *off, size_t count, int whence);
-    ssize_t (*read) (file_descriptor_t *fd, void *buffer, size_t count, off_t offset);
-    ssize_t (*write) (file_descriptor_t *fd, const void *buffer, size_t count, off_t offset);
+    ssize_t (*read) (inode_t *inode, void *buffer, size_t count, off_t offset);
+    ssize_t (*write) (inode_t *inode, const void *buffer, size_t count, off_t offset);
 } inode_ops_t;
+
+typedef struct sb_ops_t {
+    int (*lookup) (inode_t *parent, const char *name, inode_t **out);
+} sb_ops_t;
+
 
 typedef struct inode_t {
     ino_t               id;
@@ -53,20 +55,23 @@ typedef struct inode_t {
     uid_t               uid;
     gid_t               gid;
 
-    const inode_ops_t          *ops;
-    
+    int                 ref_count;
+
+    const inode_ops_t   *ops;    
     struct superblock_t *parent_sb;
 
     void                *data;
 } inode_t;
 
 typedef struct superblock_t {
-    char            *fs_name;
+    char                *fs_name;
 
-    inode_t         *root;
-    partition_t     *part;
+    inode_t             *root;
+    partition_t         *part;
+
+    const sb_ops_t      *ops;
     
-    void            *data;
+    void                *data;
 } superblock_t;
 
 typedef struct mount_t {

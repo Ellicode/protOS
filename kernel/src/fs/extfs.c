@@ -422,19 +422,22 @@ static int extfs_lookup(inode_t *parent, const char *name, inode_t **out) {
     return res;
 }
 
-static ssize_t extfs_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
-    if (fd == NULL || fd->inode == NULL) { return -EINVAL; }
+static ssize_t extfs_read(inode_t *inode, void *buffer, size_t count, off_t offset) {
+    if (inode == NULL || buffer == NULL) { return -EINVAL; }
 
-    ext_inode_t *inode = fd->inode->data;
+    ext_inode_t *ext_inode = inode->data;
     if (inode == NULL) { return -EINVAL; }
 
-    return extfs_read_inode(fd->inode->parent_sb, inode, buffer, count, offset);
+    return extfs_read_inode(inode->parent_sb, ext_inode, buffer, count, offset);
 }
+
+const sb_ops_t extfs_sb_ops = {
+    .lookup = extfs_lookup,
+};
 
 superblock_t *extfs_init(partition_t *part) {
     if (part == NULL) { return NULL; }
 
-    extfs_ops.lookup = extfs_lookup;
     extfs_ops.read = extfs_read;
 
     superblock_t *sb = NULL;
@@ -457,6 +460,7 @@ superblock_t *extfs_init(partition_t *part) {
     sb->part    = part;
     sb->data    = meta;
     sb->fs_name = "EXTFS";
+    sb->ops     = &extfs_sb_ops;
 
     meta->bgdt = kalloc(meta->group_count * sizeof(ext_group_t));
     if (meta->bgdt == NULL) {

@@ -17,6 +17,7 @@
 #include "debug/logger.h"
 #include "dt/gdt.h"
 #include "boot.h"
+#include "utils/strsize.h"
 
 thread_t *g_threads     = NULL;
 thread_t *g_curr_thread = NULL;
@@ -38,7 +39,7 @@ int sched_init() {
 
     ticketlock_init(&threads_lock);
 
-    kdebug("Thread stack size: %d bytes (%f kb)", THREAD_STACK_SIZE, THREAD_STACK_SIZE / 1024.0);
+    kdebug("Thread stack size: %d bytes (%s)", THREAD_STACK_SIZE, strsize(THREAD_STACK_SIZE));
 
     return 0;
 }

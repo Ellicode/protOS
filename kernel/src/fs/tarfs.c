@@ -50,25 +50,28 @@ static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
     return 0;
 }
 
-static ssize_t tarfs_read(file_descriptor_t *fd, void *buffer, size_t count, off_t offset) {
+static ssize_t tarfs_read(inode_t *inode, void *buffer, size_t count, off_t offset) {
     if (buffer == NULL) { return -1; }
 
-    tarfs_node_t *node = fd->inode->data;
+    tarfs_node_t *node = inode->data;
     
-    if (fd->off >= node->inode.size) { return 0; } 
+    if (offset >= node->inode.size) { return 0; } 
 
-    size_t rem = node->inode.size - fd->off;
+    size_t rem = node->inode.size - offset;
     size_t to_read = (count < rem) ? count : rem;
 
-    void *data = node->addr + fd->off;    
+    void *data = node->addr + offset;    
     memcpy(buffer, data, to_read); 
 
     return (ssize_t)to_read;
 }
 
 const inode_ops_t tarfs_ops = {
+    .read = tarfs_read,
+};
+
+const sb_ops_t tarfs_sb_ops = {
     .lookup = tarfs_lookup,
-    .read   = tarfs_read,
 };
 
 static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, ustar_node_t *us_node) {
@@ -153,7 +156,7 @@ superblock_t *tarfs_init() {
     }
     g_tarfs_sb->fs_name             = "TARFS";
     g_tarfs_sb->root                = &g_tarfs_root->inode;
-
+    g_tarfs_sb->ops                 = &tarfs_sb_ops;
 
     g_tarfs_root->inode.parent_sb   = g_tarfs_sb;
 

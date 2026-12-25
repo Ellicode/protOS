@@ -25,14 +25,13 @@ mount_t *g_mounts = NULL;
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (parent == NULL || path == NULL) { return NULL; }
 
-    if (!parent->ops || !parent->ops->lookup) {
+    if (!parent->parent_sb->ops || !parent->parent_sb->ops->lookup) {
         kwarn("Filesystem \"%s\" does not support LOOKUP", parent->parent_sb->fs_name);
         return NULL;
     }
 
     inode_t *out;
-    int res = parent->ops->lookup(parent, path, &out);
-
+    int res = parent->parent_sb->ops->lookup(parent, path, &out);
     if (res != 0) { return NULL; }
 
     return out;
@@ -96,6 +95,10 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
     return 0;
 }
 
+void kclose(file_descriptor_t *fd) {
+
+}
+
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
     if (buffer == NULL) {
         kwarn("Invalid buffer");
@@ -114,7 +117,7 @@ ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {
         return -EACCES;
     }
 
-    ssize_t ret = fd->inode->ops->read(fd, buffer, count, fd->off);
+    ssize_t ret = fd->inode->ops->read(fd->inode, buffer, count, fd->off);
     fd->off += (off_t)ret;
 
     return ret;
@@ -139,7 +142,7 @@ ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count) {
         return -EACCES;
     }
 
-    ssize_t ret = fd->inode->ops->write(fd, buffer, count, fd->off);
+    ssize_t ret = fd->inode->ops->write(fd->inode, buffer, count, fd->off);
     fd->off += (off_t)ret;
 
     return ret;
