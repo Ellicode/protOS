@@ -7,6 +7,7 @@ add_executable(kernel
     src/drivers/tty.c
     src/drivers/block/ata/ata.c
     src/drivers/block/ata/identify.c
+    src/drivers/ps2/keyboard.c
 
     src/block/part.c
     src/block/gpt.c

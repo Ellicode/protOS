@@ -371,31 +371,32 @@ static int lookup_cb(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx) {
     inode->uid          = ext_inode->uid;
     inode->ops          = &extfs_ops;
     inode->size         = ext_inode->size;
+    inode->ref_count    = 1;
 
     *ctx.out = inode;
 
     return 1;
 }
 
-static int extfs_lookup(inode_t *parent, const char *name, inode_t **out) {
-    if (parent == NULL || name == NULL || out == NULL) { return EINVAL; }
+static int extfs_lookup(inode_t *inode, const char *name, inode_t **out) {
+    if (inode == NULL || name == NULL || out == NULL) { return EINVAL; }
 
-    superblock_t *sb = parent->parent_sb;
+    superblock_t *sb = inode->parent_sb;
     if (sb == NULL) { return EINVAL; }
 
     ext_meta_t *meta = sb->data;
     if (meta == NULL) { return EINVAL; }
 
-    ext_inode_t *inode = parent->data;
-    if (inode == NULL) { return EINVAL; }
-    if (inode->size == 0) { return EINVAL; }
+    ext_inode_t *ext_inode = inode->data;
+    if (ext_inode == NULL) { return EINVAL; }
+    if (ext_inode->size == 0) { return EINVAL; }
 
-    size_t size_aligned = ALIGN_UP(inode->size, meta->block_size);
+    size_t size_aligned = ALIGN_UP(ext_inode->size, meta->block_size);
 
     void *tmp = kalloc(size_aligned);
     if (tmp == NULL) { return ENOMEM; }
 
-    int res = extfs_read_inode(sb, inode, tmp, size_aligned, 0);
+    int res = extfs_read_inode(sb, ext_inode, tmp, size_aligned, 0);
     if (res < 0) {
         kerror("Could not read inode: %s (%d)", strerror(-res), -res);
         kfree(tmp);
@@ -431,14 +432,17 @@ static ssize_t extfs_read(inode_t *inode, void *buffer, size_t count, off_t offs
     return extfs_read_inode(inode->parent_sb, ext_inode, buffer, count, offset);
 }
 
-const sb_ops_t extfs_sb_ops = {
-    .lookup = extfs_lookup,
-};
+static void extfs_destroy(inode_t *inode) {
+    kfree(inode->data);
+    kfree(inode);
+}
 
 superblock_t *extfs_init(partition_t *part) {
     if (part == NULL) { return NULL; }
 
     extfs_ops.read = extfs_read;
+    extfs_ops.lookup = extfs_lookup;
+    extfs_ops.destroy = extfs_destroy;
 
     superblock_t *sb = NULL;
     ext_inode_t *root_inode = NULL;
@@ -460,7 +464,6 @@ superblock_t *extfs_init(partition_t *part) {
     sb->part    = part;
     sb->data    = meta;
     sb->fs_name = "EXTFS";
-    sb->ops     = &extfs_sb_ops;
 
     meta->bgdt = kalloc(meta->group_count * sizeof(ext_group_t));
     if (meta->bgdt == NULL) {
@@ -497,6 +500,7 @@ superblock_t *extfs_init(partition_t *part) {
     sb->root->uid       = root_inode->uid;
     sb->root->ops       = &extfs_ops;
     sb->root->size      = root_inode->size;
+    sb->root->ref_count = 1;
     
     return sb;
 

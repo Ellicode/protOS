@@ -42,8 +42,8 @@ static tarfs_node_t *tarfs_find_child(tarfs_node_t *parent, const char *name) {
     return NULL;
 }
 
-static int tarfs_lookup(inode_t *parent, const char *name, inode_t **out) {
-    tarfs_node_t *node = parent->data;
+static int tarfs_lookup(inode_t *inode, const char *name, inode_t **out) {
+    tarfs_node_t *node = inode->data;
     tarfs_node_t *out_node = tarfs_find_child(node, name);
     if (out_node == NULL) { return ENOENT; }
     *out = &out_node->inode;
@@ -67,11 +67,8 @@ static ssize_t tarfs_read(inode_t *inode, void *buffer, size_t count, off_t offs
 }
 
 const inode_ops_t tarfs_ops = {
-    .read = tarfs_read,
-};
-
-const sb_ops_t tarfs_sb_ops = {
     .lookup = tarfs_lookup,
+    .read = tarfs_read,
 };
 
 static tarfs_node_t *tarfs_create_node(tarfs_node_t *parent, const char *name, ustar_node_t *us_node) {
@@ -148,6 +145,7 @@ superblock_t *tarfs_init() {
     g_tarfs_root->inode.data        = g_tarfs_root;
     g_tarfs_root->inode.id          = ++tarfs_curr_ino;
     g_tarfs_root->inode.ops         = &tarfs_ops;
+    g_tarfs_root->inode.ref_count   = 1;
 
     g_tarfs_sb = kalloc(sizeof(superblock_t));
     if (g_tarfs_sb == NULL) {
@@ -156,7 +154,6 @@ superblock_t *tarfs_init() {
     }
     g_tarfs_sb->fs_name             = "TARFS";
     g_tarfs_sb->root                = &g_tarfs_root->inode;
-    g_tarfs_sb->ops                 = &tarfs_sb_ops;
 
     g_tarfs_root->inode.parent_sb   = g_tarfs_sb;
 

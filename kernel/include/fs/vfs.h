@@ -36,12 +36,15 @@ typedef struct file_descriptor_t {
 } file_descriptor_t;
 
 typedef struct inode_ops_t {
+    int (*lookup) (inode_t *inode, const char *name, inode_t **out);
+    void (*destroy) (inode_t *inode);
+
     ssize_t (*read) (inode_t *inode, void *buffer, size_t count, off_t offset);
     ssize_t (*write) (inode_t *inode, const void *buffer, size_t count, off_t offset);
 } inode_ops_t;
 
 typedef struct sb_ops_t {
-    int (*lookup) (inode_t *parent, const char *name, inode_t **out);
+
 } sb_ops_t;
 
 

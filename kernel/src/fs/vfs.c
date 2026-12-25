@@ -25,56 +25,96 @@ mount_t *g_mounts = NULL;
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (parent == NULL || path == NULL) { return NULL; }
 
-    if (!parent->parent_sb->ops || !parent->parent_sb->ops->lookup) {
+    if (!parent->ops || !parent->ops->lookup) {
         kwarn("Filesystem \"%s\" does not support LOOKUP", parent->parent_sb->fs_name);
         return NULL;
     }
 
     inode_t *out;
-    int res = parent->parent_sb->ops->lookup(parent, path, &out);
+    int res = parent->ops->lookup(parent, path, &out);
     if (res != 0) { return NULL; }
 
     return out;
 }
 
-static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
-    if (parent == NULL) {
-        parent = g_rootfs->root;
+static inode_t *vfs_acquire_inode(inode_t *inode) {
+    if (inode == NULL) { return NULL; }
+    inode->ref_count++;
+    kdebug("\e[2mAcquired \"%s\" inode %d (ref_count=%d)\e[0m", inode->parent_sb->fs_name, inode->id, inode->ref_count);
+    return inode;
+}
+
+static void vfs_destroy_inode(inode_t *inode) {
+    kfree(inode);
+}
+
+static void vfs_release_inode(inode_t *inode) {
+    if (inode == NULL) { return; }
+    if (--inode->ref_count == 0) {
+        vfs_destroy_inode(inode);
+    }
+    kdebug("\e[2mReleased \"%s\" inode %d (ref_count=%d)\e[0m", inode->parent_sb->fs_name, inode->id, inode->ref_count);
+}
+
+static mount_t *vfs_find_mount(inode_t *inode) {
+    mount_t *mount = g_mounts;
+    while (mount != NULL) {
+        if (mount->parent_sb == inode->parent_sb && mount->mount_point == inode->id) {
+            return mount;
+        }
+
+        mount = mount->next;
     }
 
-    inode_t *current = parent;
-    if (path[0] == PATH_DELIM) {
-        if (strlen(path) == 1) { 
-            return g_rootfs->root; 
-        }
-        current = g_rootfs->root;
+    return NULL;
+}
+
+static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
+    if (!path || !g_rootfs || !g_rootfs->root) {
+        return NULL;
+    }
+
+    inode_t *parent_dir = (parent ? parent : g_rootfs->root);
+    inode_t *current = vfs_acquire_inode(path[0] == PATH_DELIM ? g_rootfs->root : parent_dir);
+
+    char *temp_path = strdup(path);
+
+    if (!temp_path) {
+        vfs_release_inode(current);
+        return NULL;
     }
 
     char *saveptr = NULL;
-    char *temp_path = strdup(path);
     char *component = strtok_r(temp_path, "/", &saveptr);
 
     while (component) {
-        if (component[0] == '\0' || strcmp(component, ".") == 0) {
+        if (strcmp(component, ".") == 0) {
             component = strtok_r(NULL, "/", &saveptr);
             continue;
         }
 
-        char *next = strtok_r(NULL, "/", &saveptr);
-        current = vfs_lookup(current, component);
-        if (current == NULL) { break; }
+        inode_t *next = vfs_lookup(current, component);
 
-        mount_t *mount = g_mounts;
-        while (mount != NULL) {
-            if (mount->parent_sb == current->parent_sb && mount->mount_point == current->id) {
-                current = mount->child_sb->root;
-                break;
-            }
-
-            mount = mount->next;
+        if (next == NULL) {
+            vfs_release_inode(current);
+            current = NULL;
+            break;
         }
 
-        component = next;
+        vfs_release_inode(current);
+        current = next;
+
+        // Follow mount points.
+        mount_t *mount = vfs_find_mount(current);
+
+        if (mount) {
+            inode_t *mounted_root = vfs_acquire_inode(mount->child_sb->root);
+
+            vfs_release_inode(current);
+            current = mounted_root;
+        }
+
+        component = strtok_r(NULL, "/", &saveptr);
     }
 
     kfree(temp_path);
@@ -83,10 +123,16 @@ static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
 
 int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t **fd) {
     inode_t *inode = vfs_resolve_path(parent, path);
-    if (inode == NULL) { return ENOENT; }
+    if (inode == NULL) { 
+        vfs_release_inode(inode);
+        return ENOENT;
+    }
 
     *fd = kalloc(sizeof(file_descriptor_t));
-    if (*fd == NULL) { return ENOMEM; }
+    if (*fd == NULL) {
+        vfs_release_inode(inode);
+        return ENOMEM;
+    }
 
     (*fd)->flags    = oflag;
     (*fd)->inode    = inode;
@@ -96,7 +142,8 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
 }
 
 void kclose(file_descriptor_t *fd) {
-
+    vfs_release_inode(fd->inode);
+    kfree(fd);
 }
 
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {

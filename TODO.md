@@ -7,6 +7,7 @@
 - [ ] Ext2 filesystem
     - [x] Read
     - [ ] Write
+- [ ] Use inode->ref_count
 
 ### Coming soon
 
