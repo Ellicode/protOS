@@ -116,11 +116,9 @@ int spawn(char *path, char *argv[], char *envp[]) {
     proc->cwd       = (g_curr_thread != NULL && g_curr_thread->proc != NULL) ? g_curr_thread->proc->cwd : g_rootfs->root;
     proc->kstack    = kalloc(KERNEL_STACK_SIZE);
     proc->fds       = (file_descriptor_t **)kalloc(sizeof(file_descriptor_t *) * PROC_MAX_FDS);
-    proc->next_fd   = 0;
 
-    if (g_curr_thread != NULL && g_curr_thread->proc != NULL) {
-        proc->fds = g_curr_thread->proc->fds;
-        proc->next_fd = g_curr_thread->proc->next_fd;
+    if (g_curr_thread != NULL && g_curr_thread->proc != NULL && g_curr_thread->proc->fds != NULL) {
+        memcpy(proc->fds, g_curr_thread->proc->fds, sizeof(file_descriptor_t *) * PROC_MAX_FDS);
     } else {
         proc_open(proc, "/dev/tty0", O_RDONLY); // stdin
         proc_open(proc, "/dev/tty0", O_WRONLY); // stdout
@@ -172,6 +170,11 @@ void proc_destroy(process_t *proc) {
         kwarn("Failed to destroy process PML4: %s", strerror(ret));
     }
 
+    for (int i = 0; i < PROC_MAX_FDS - 1; i++) {
+        if (proc->fds[i] == NULL) { break; }
+        proc_close(proc, i);
+    }
+
     LL_UNLINK(proc, g_processes);
     kfree(proc->kstack);
     kfree(proc);
@@ -189,16 +192,34 @@ void proc_stop(process_t *proc) {
 }
 
 int proc_open(process_t *proc, const char *path, int oflag) {
-    if (path == NULL) { return EINVAL; }
+    if (proc == NULL || path == NULL) { return -EINVAL; }
 
-    file_descriptor_t *fd;
+    file_descriptor_t *fd = NULL;
 
     int ret = kopen(proc->cwd, path, oflag, &fd);
     if (ret != 0) { return -ret; }
 
-    int fd_id = proc->next_fd;
-    proc->fds[fd_id] = fd;
-    proc->next_fd++;
+    for (int i = 0; i < PROC_MAX_FDS; i++) {
+        file_descriptor_t *fd_local = proc->fds[i];
+        if (fd_local == NULL) {
+            proc->fds[i] = fd;
+            return i;
+        }
+    }
 
-    return fd_id;
+    return -ENFILE;
+}
+
+int proc_close(process_t *proc, int fd) {
+    if (proc == NULL) { return EINVAL; }
+
+    file_descriptor_t *fd_obj = proc->fds[fd];
+    if (fd_obj == NULL) { return EBADF; }
+
+    int ret = kclose(fd_obj);
+    if (ret != 0) { return -ret; }
+
+    proc->fds[fd] = NULL;
+
+    return 0;
 }

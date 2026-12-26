@@ -11,6 +11,7 @@
 enum {
     SYS_EXIT,
     SYS_OPEN,
+    SYS_CLOSE,
     SYS_READ,
     SYS_WRITE,
 

@@ -147,7 +147,7 @@ static int extfs_read_blocks(superblock_t *sb, uint64_t block, size_t count, cha
 static int extfs_parse_directory(void *buffer, size_t count, ext_dir_callback_t cb, ext_dir_callback_ctx_t ctx) {
     if (buffer == NULL || count == 0 || cb == NULL) { return EINVAL; }
     
-    off_t offset = 0;
+    uint32_t offset = 0;
     while (offset < count) {
         ext_dentry_t *dentry = buffer + offset;
         

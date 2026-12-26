@@ -91,6 +91,7 @@ typedef struct mount_t {
 extern superblock_t *g_rootfs;
 
 int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t **fd);
+int kclose(file_descriptor_t *fd);
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count);
 ssize_t kwrite(file_descriptor_t *fd, const void *buffer, size_t count);
 

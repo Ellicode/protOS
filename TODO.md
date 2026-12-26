@@ -1,23 +1,10 @@
 # TODO list
 
-### In progress
-
-- [x] ATA driver
-- [x] GPT parsing
 - [ ] Ext2 filesystem
     - [x] Read
     - [ ] Write
-- [ ] Use inode->ref_count
-
-### Coming soon
-
-- [ ] Cleanup VFS
-- [x] Use bools
-- [ ] Improve comments
-
-### Scheduled
-
 - [ ] PS/2 Keyboard driver
+- [ ] Improve comments
 - [ ] Missing string.h functions
 - [ ] syscall/sysenter instructions
 - [ ] Extend VFS operations
@@ -31,3 +18,9 @@
 - [ ] brk/sbrk |
 - [ ] Userspace heap |
 - [ ] Better error messages
+
+- [x] Cleanup VFS
+- [x] Use bools
+- [x] Use inode->ref_count
+- [x] ATA driver
+- [x] GPT parsing

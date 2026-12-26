@@ -32,12 +32,12 @@ void draw_char(
 
     fg = (flags & FONT_DIM) ? dim(fg) : fg;
 
-    if (bg != 0x00000000) {
+    if (bg != 0x00000000 || c == ' ') {
         fill_rect(fb, x, y, FONT_WIDTH, FONT_HEIGHT, bg);
     }
 
     for (size_t row = 0; row < FONT_HEIGHT; row++) {
-        unsigned char row_data = g_console_font[c][row];
+        unsigned char row_data = g_console_font[(int)c][row];
         for (size_t col = 0; col < FONT_WIDTH; col++) {
             char pixel_on = FONT_FLIP_X ? (row_data & (1U << ((FONT_WIDTH - 1U) - col))) : (row_data & 1U << col);
             uint32_t pixel_x = x + col - (flags & FONT_ITALIC ? row / ITALIC_SLANT : 0);

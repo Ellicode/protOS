@@ -18,6 +18,8 @@
 static int tty_next_id = 0;
 
 static ssize_t tty_write(inode_t *inode, const void *buffer, size_t count, off_t offset) {
+    (void)offset;
+
     if (buffer == NULL) { return -1; }
     devfs_node_t *node = inode->data;
     tty_t *tty = node->data;

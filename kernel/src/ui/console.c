@@ -17,6 +17,7 @@
 #include "string.h"
 #include "mem/heap.h"
 #include "debug/logger.h"
+#include "utils/ticketlock.h"
 
 const uint32_t color_palette_dim[] = {
     0x00000000,
@@ -59,11 +60,14 @@ char cursor_visibility  = 0;
 char bright             = 0;
 char is_fbcon_init      = 0;
 unsigned char flags     = 0;
+ticketlock_t console_lock = (ticketlock_t){ 0 };
 framebuffer_t *console_backbuffer = NULL;
 
 void scroll_y(int cols) {
     if (!is_fbcon_init) { return; }
     if (cols == 0) { return; }
+
+    int lock1r = ticketlock_lock(&console_lock);
 
     uint8_t *fb_base = (uint8_t *)console_backbuffer->address;
     uint32_t fb_width = console_backbuffer->width;
@@ -107,6 +111,8 @@ void scroll_y(int cols) {
     }
 
     memcpy(g_boot_info.framebuffer.address, console_backbuffer->address, console_backbuffer->pitch * console_backbuffer->height);
+
+    ticketlock_unlock(&console_lock, lock1r);
 }
 
 void render_cursor() {

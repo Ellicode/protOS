@@ -27,6 +27,7 @@ typedef int64_t (*syscall_t)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, u
 
 void sys_exit(int status);
 int sys_open(const char *path, int oflag);
+int sys_close(int fd);
 ssize_t sys_write(int fd, const void *buffer, size_t count);
 ssize_t sys_read(int fd, void *buffer, size_t count);
 

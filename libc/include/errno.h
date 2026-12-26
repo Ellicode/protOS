@@ -19,6 +19,8 @@ enum {
     EIO,
     ENODEV,
     ENOTDIR,
+    ENFILE,
+    EBADF,
 
     ERR_NUM,
 };

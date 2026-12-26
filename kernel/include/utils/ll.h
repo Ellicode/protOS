@@ -9,7 +9,7 @@
 #pragma once
 #include <stddef.h>
 
-#define LL_UNLINK(item, list) {                     \
+#define LL_UNLINK(item, list) do {                  \
     if ((item)->next != NULL) {                     \
         (item)->next->prev = (item)->prev;          \
     } else {                                        \
@@ -20,9 +20,9 @@
     } else {                                        \
         (list) = (item)->next;                      \
     }                                               \
-}
+} while(0)
 
-#define LL_APPEND(item, list) {       \
+#define LL_APPEND(item, list) do {    \
     (item)->next = NULL;              \
     if ((list) == NULL) {             \
         (item)->prev = (item);        \
@@ -32,4 +32,5 @@
         (list)->prev->next = (item);  \
         (list)->prev = (item);        \
     }                                 \
-}
+} while (0)
+

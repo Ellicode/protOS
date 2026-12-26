@@ -16,6 +16,7 @@
 void *syscall_callbacks[] = {
     [SYS_EXIT]      = sys_exit,
     [SYS_OPEN]      = sys_open,
+    [SYS_CLOSE]     = sys_close,
     [SYS_READ]      = sys_read,
     [SYS_WRITE]     = sys_write,
 };

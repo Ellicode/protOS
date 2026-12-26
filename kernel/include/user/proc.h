@@ -48,7 +48,6 @@ struct process_t {
     uint64_t            cr3;
     inode_t             *cwd;
     file_descriptor_t   **fds;
-    int                 next_fd;
 
     thread_wrapper_t    *threads;
     int                 thread_count;
@@ -61,3 +60,4 @@ int spawn(char *path, char *argv[], char *envp[]);
 void proc_destroy(process_t *proc);
 void proc_stop(process_t *proc);
 int proc_open(process_t *proc, const char *path, int oflag);
+int proc_close(process_t *proc, int fd);

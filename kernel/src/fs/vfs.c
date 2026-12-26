@@ -158,9 +158,13 @@ int kopen(inode_t *parent, const char *path, uint16_t oflag, file_descriptor_t *
     return 0;
 }
 
-void kclose(file_descriptor_t *fd) {
+int kclose(file_descriptor_t *fd) {
+    if (fd == NULL) { return EINVAL; }
+
     vfs_release_inode(fd->inode);
     kfree(fd);
+
+    return 0;
 }
 
 ssize_t kread(file_descriptor_t *fd, void *buffer, size_t count) {

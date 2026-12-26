@@ -11,7 +11,6 @@
 #define O_RDWR      (O_RDONLY | O_WRONLY)
 #define O_EXEC      (1U << 2U)
 #define O_SEARCH    (1U << 3U)
-
 #define O_APPEND    (1U << 4U)
 #define O_CLOEXEC   (1U << 5U)
 #define O_CREAT     (1U << 6U)

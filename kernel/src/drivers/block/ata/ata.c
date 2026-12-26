@@ -188,7 +188,7 @@ static int ata_execute_request(ata_request_t *request) {
 
     uint16_t *buffer = request->buffer;
 
-    for (int sector = 0; sector < sector_count; sector++) {
+    for (uint32_t sector = 0; sector < sector_count; sector++) {
         rc = ata_wait(chan, ATA_STAT_DRQ, ATA_STAT_DRQ, request->poll);
         if (rc != 0) { return rc; }
         uint16_t *ptr = buffer + (sector * 256U);

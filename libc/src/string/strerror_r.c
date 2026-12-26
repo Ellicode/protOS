@@ -17,10 +17,12 @@ static char *errmsgs[] = {
     [EINVAL]    = "Invalid argument",
     [ENOSYS]    = "Function not supported",
     [ERANGE]    = "Result too large",
-    [ETIMEDOUT] = "Connection timed out.",
-    [EIO]       = "I/O error.",
-    [ENODEV]    = "No such device.",
-    [ENOTDIR]   = "Not a directory.",
+    [ETIMEDOUT] = "Connection timed out",
+    [EIO]       = "I/O error",
+    [ENODEV]    = "No such device",
+    [ENOTDIR]   = "Not a directory",
+    [ENFILE]    = "Too many files open in system",
+    [EBADF]     = "Bad file descriptor",
 };
 
 int strerror_r(int errnum, char *strerrbuf, size_t buflen) {
