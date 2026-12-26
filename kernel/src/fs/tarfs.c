@@ -42,11 +42,14 @@ static tarfs_node_t *tarfs_find_child(tarfs_node_t *parent, const char *name) {
     return NULL;
 }
 
-static int tarfs_lookup(inode_t *inode, const char *name, inode_t **out) {
+static int tarfs_lookup(inode_t *inode, const char *name, inode_t *out) {
     tarfs_node_t *node = inode->data;
+
     tarfs_node_t *out_node = tarfs_find_child(node, name);
     if (out_node == NULL) { return ENOENT; }
-    *out = &out_node->inode;
+
+    memcpy(out, &out_node->inode, sizeof(inode_t));
+
     return 0;
 }
 

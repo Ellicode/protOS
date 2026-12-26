@@ -145,7 +145,7 @@ typedef struct ext_meta_t {
 typedef struct ext_dir_callback_ctx_t {
     superblock_t    *sb;
     const char      *name;
-    inode_t         **out;
+    inode_t         *out;
 } ext_dir_callback_ctx_t;
 
 typedef int (*ext_dir_callback_t)(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx);

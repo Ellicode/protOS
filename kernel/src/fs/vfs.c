@@ -21,6 +21,59 @@
 
 superblock_t *g_rootfs = NULL;
 mount_t *g_mounts = NULL;
+inode_t *g_kernel_inodes[INODES_MAX];
+
+static inode_t *vfs_acquire_inode(inode_t *inode) {
+    if (inode == NULL) { return NULL; }
+    inode->ref_count++;
+    return inode;
+}
+
+static void vfs_release_inode(inode_t *inode) {
+    if (inode == NULL) { return; }
+    if (--inode->ref_count == 0) {
+        for (int i = 0; i < INODES_MAX; i++) {
+            inode_t *open_inode = g_kernel_inodes[i];
+            if (open_inode != NULL && open_inode->parent_sb == inode->parent_sb && open_inode->id == inode->id) {
+                g_kernel_inodes[i] = NULL;
+                break;
+            }
+        }
+
+        if (inode->ops != NULL && inode->ops->destroy != NULL) {
+            inode->ops->destroy(inode);
+        }
+
+        kfree(inode);
+    }
+}
+
+static inode_t *vfs_get_or_create_inode(inode_t *inode) {
+    if (inode == NULL) { return NULL; }
+
+    for (int i = 0; i < INODES_MAX; i++) {
+        inode_t *open_inode = g_kernel_inodes[i];
+        if (open_inode != NULL && open_inode->parent_sb == inode->parent_sb && open_inode->id == inode->id) {
+            return vfs_acquire_inode(open_inode);
+        }
+    }
+
+    inode_t *new_inode = kalloc(sizeof(inode_t));
+    if (new_inode == NULL) { return NULL; }
+
+    memcpy(new_inode, inode, sizeof(inode_t));
+
+    new_inode->ref_count = 1;
+
+    for (int i = 0; i < INODES_MAX; i++) {
+        if (g_kernel_inodes[i] == NULL) {
+            g_kernel_inodes[i] = new_inode;
+            break;
+        }
+    }
+
+    return vfs_acquire_inode(new_inode);
+}
 
 static inode_t *vfs_lookup(inode_t *parent, const char *path) {
     if (parent == NULL || path == NULL) { return NULL; }
@@ -30,43 +83,11 @@ static inode_t *vfs_lookup(inode_t *parent, const char *path) {
         return NULL;
     }
 
-    inode_t *out;
-    int res = parent->ops->lookup(parent, path, &out);
+    inode_t tmp = { 0 };
+    int res = parent->ops->lookup(parent, path, &tmp);
     if (res != 0) { return NULL; }
 
-    return out;
-}
-
-static inode_t *vfs_acquire_inode(inode_t *inode) {
-    if (inode == NULL) { return NULL; }
-    inode->ref_count++;
-    kdebug("\e[2mAcquired \"%s\" inode %d (ref_count=%d)\e[0m", inode->parent_sb->fs_name, inode->id, inode->ref_count);
-    return inode;
-}
-
-static void vfs_destroy_inode(inode_t *inode) {
-    kfree(inode);
-}
-
-static void vfs_release_inode(inode_t *inode) {
-    if (inode == NULL) { return; }
-    if (--inode->ref_count == 0) {
-        vfs_destroy_inode(inode);
-    }
-    kdebug("\e[2mReleased \"%s\" inode %d (ref_count=%d)\e[0m", inode->parent_sb->fs_name, inode->id, inode->ref_count);
-}
-
-static mount_t *vfs_find_mount(inode_t *inode) {
-    mount_t *mount = g_mounts;
-    while (mount != NULL) {
-        if (mount->parent_sb == inode->parent_sb && mount->mount_point == inode->id) {
-            return mount;
-        }
-
-        mount = mount->next;
-    }
-
-    return NULL;
+    return vfs_get_or_create_inode(&tmp);
 }
 
 static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
@@ -103,13 +124,9 @@ static inode_t *vfs_resolve_path(inode_t *parent, const char *path) {
 
         vfs_release_inode(current);
         current = next;
-
-        // Follow mount points.
-        mount_t *mount = vfs_find_mount(current);
-
-        if (mount) {
-            inode_t *mounted_root = vfs_acquire_inode(mount->child_sb->root);
-
+        
+        if (current->child_sb != NULL) {
+            inode_t *mounted_root = vfs_acquire_inode(current->child_sb->root);
             vfs_release_inode(current);
             current = mounted_root;
         }
@@ -200,14 +217,19 @@ int vfs_mount(superblock_t *sb, const char *path) {
     if (strcmp(path, "/") != 0) {
         inode_t *mp = vfs_resolve_path(g_rootfs->root, path);
         if (mp == NULL) { 
+            vfs_release_inode(mp);
             return ENOENT;
         }
         if (mp->type != S_IFDIR) {
+            vfs_release_inode(mp);
             return ENOTDIR;
         }
 
+        mp->child_sb = sb;
+        
         mount_t *mount = kalloc(sizeof(mount_t));
         if (mount == NULL) {
+            vfs_release_inode(mp);
             kfree(mp);
             return ENOMEM;
         }

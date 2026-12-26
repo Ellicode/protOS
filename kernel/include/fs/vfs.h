@@ -12,8 +12,9 @@
 #include <sys/types.h>
 #include "block/part.h"
 
-#define PATH_MAX        4096
-#define PATH_DELIM      '/'
+#define PATH_MAX    4096
+#define PATH_DELIM  '/'
+#define INODES_MAX  1024
 
 #define S_IFUNKNOWN (0000000)
 #define S_IFMT      (0170000) 
@@ -36,7 +37,7 @@ typedef struct file_descriptor_t {
 } file_descriptor_t;
 
 typedef struct inode_ops_t {
-    int (*lookup) (inode_t *inode, const char *name, inode_t **out);
+    int (*lookup) (inode_t *inode, const char *name, inode_t *out);
     void (*destroy) (inode_t *inode);
 
     ssize_t (*read) (inode_t *inode, void *buffer, size_t count, off_t offset);
@@ -46,7 +47,6 @@ typedef struct inode_ops_t {
 typedef struct sb_ops_t {
 
 } sb_ops_t;
-
 
 typedef struct inode_t {
     ino_t               id;
@@ -62,6 +62,7 @@ typedef struct inode_t {
 
     const inode_ops_t   *ops;    
     struct superblock_t *parent_sb;
+    struct superblock_t *child_sb;
 
     void                *data;
 } inode_t;

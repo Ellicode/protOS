@@ -147,12 +147,11 @@ static int extfs_read_blocks(superblock_t *sb, uint64_t block, size_t count, cha
 static int extfs_parse_directory(void *buffer, size_t count, ext_dir_callback_t cb, ext_dir_callback_ctx_t ctx) {
     if (buffer == NULL || count == 0 || cb == NULL) { return EINVAL; }
     
-
     off_t offset = 0;
     while (offset < count) {
         ext_dentry_t *dentry = buffer + offset;
         
-        if (dentry == NULL || dentry->inode == 0 || dentry->size == 0 || dentry->name_length == 0) { break; }
+        if (dentry == NULL || dentry->inode == 0 || dentry->size < sizeof(ext_dentry_t) || dentry->name_length == 0) { break; }
 
         int res = cb(dentry, ctx);
         if (res != 0) { return res; }
@@ -357,28 +356,19 @@ static int lookup_cb(ext_dentry_t *dentry, ext_dir_callback_ctx_t ctx) {
         return res;
     }
 
-    inode_t *inode = kalloc(sizeof(inode_t));
-    if (inode == NULL) {
-        kfree(ext_inode);
-        return res;
-    }
-
-    inode->id           = dentry->inode;
-    inode->parent_sb    = ctx.sb;
-    inode->type         = dentry_map_type(dentry->type);
-    inode->data         = ext_inode;
-    inode->gid          = ext_inode->gid;
-    inode->uid          = ext_inode->uid;
-    inode->ops          = &extfs_ops;
-    inode->size         = ext_inode->size;
-    inode->ref_count    = 1;
-
-    *ctx.out = inode;
+    ctx.out->id           = dentry->inode;
+    ctx.out->parent_sb    = ctx.sb;
+    ctx.out->type         = dentry_map_type(dentry->type);
+    ctx.out->data         = ext_inode;
+    ctx.out->gid          = ext_inode->gid;
+    ctx.out->uid          = ext_inode->uid;
+    ctx.out->ops          = &extfs_ops;
+    ctx.out->size         = ext_inode->size;
 
     return 1;
 }
 
-static int extfs_lookup(inode_t *inode, const char *name, inode_t **out) {
+static int extfs_lookup(inode_t *inode, const char *name, inode_t *out) {
     if (inode == NULL || name == NULL || out == NULL) { return EINVAL; }
 
     superblock_t *sb = inode->parent_sb;
@@ -434,7 +424,6 @@ static ssize_t extfs_read(inode_t *inode, void *buffer, size_t count, off_t offs
 
 static void extfs_destroy(inode_t *inode) {
     kfree(inode->data);
-    kfree(inode);
 }
 
 superblock_t *extfs_init(partition_t *part) {
@@ -501,7 +490,7 @@ superblock_t *extfs_init(partition_t *part) {
     sb->root->ops       = &extfs_ops;
     sb->root->size      = root_inode->size;
     sb->root->ref_count = 1;
-    
+
     return sb;
 
     error:

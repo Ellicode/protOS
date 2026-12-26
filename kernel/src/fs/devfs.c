@@ -29,11 +29,14 @@ static devfs_node_t *devfs_find_child(devfs_node_t *parent, const char *name) {
     return NULL;
 }
 
-static int devfs_lookup(inode_t *inode, const char *name, inode_t **out) {
+static int devfs_lookup(inode_t *inode, const char *name, inode_t *out) {
     devfs_node_t *node = inode->data;
+
     devfs_node_t *out_node = devfs_find_child(node, name);
     if (out_node == NULL) { return ENOENT; }
-    *out = &out_node->inode;
+
+    memcpy(out, &out_node->inode, sizeof(inode_t));
+
     return 0;
 }
 
@@ -81,8 +84,8 @@ superblock_t *devfs_init() {
     g_devfs_root->inode.type        = S_IFDIR;
     g_devfs_root->inode.data        = g_devfs_root;
     g_devfs_root->inode.id          = ++devfs_curr_ino;
-    g_devfs_root->inode.ref_count   = 1;
     g_devfs_root->inode.ops         = &default_ops;
+    g_devfs_root->inode.ref_count   = 1;
 
     g_devfs_sb = kalloc(sizeof(superblock_t));
     if (g_devfs_sb == NULL) {
